@@ -1,6 +1,6 @@
 {
   "name": "xpen-studio",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "private": true,
   "description": "Application de dessin pour tablette XP-Pen, en Rust (Tauri)",
   "scripts": {

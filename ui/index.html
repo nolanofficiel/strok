@@ -93,8 +93,6 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
       </div>
     </header>
 
-    <div class="tabs" id="tabsBar" role="tablist"></div>
-
     <main class="workspace">
       <nav class="rail" aria-label="Outils">
         <button class="tool active" data-tool="pen" title="Stylo (P)"><svg class="icon"><use href="#i-pen"/></svg><kbd>P</kbd></button>
@@ -106,12 +104,15 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
         <button class="tool" data-tool="picker" title="Pipette (I)"><svg class="icon"><use href="#i-picker"/></svg><kbd>I</kbd></button>
       </nav>
 
-      <section class="stage" id="stage">
-        <div class="paper-wrap" id="paperWrap">
-          <canvas id="view"></canvas>
-          <div id="cursorRing"></div>
-        </div>
-      </section>
+      <div class="center-col">
+        <div class="tabs" id="tabsBar" role="tablist"></div>
+        <section class="stage" id="stage">
+          <div class="paper-wrap" id="paperWrap">
+            <canvas id="view"></canvas>
+            <div id="cursorRing"></div>
+          </div>
+        </section>
+      </div>
 
       <aside class="panel" id="panel">
         <div class="group">

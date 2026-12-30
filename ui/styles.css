@@ -1788,3 +1788,20 @@ input[type="range"]::-moz-range-thumb {
 .tab {
   position: relative;
 }
+
+/* ---------- Colonne centrale : onglets au-dessus de la toile seulement ---------- */
+.center-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.center-col .tabs {
+  border-top: 0;
+}
+
+.center-col .stage {
+  flex: 1;
+  min-height: 0;
+}
