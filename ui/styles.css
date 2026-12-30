@@ -1758,3 +1758,33 @@ input[type="range"]::-moz-range-thumb {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
+
+/* ---------- Onglets : entre la barre du haut et la toile ---------- */
+.tabs {
+  background: #191919;
+  border-bottom: 1px solid #2c2c2c;
+}
+
+.tab.active {
+  background: #2a2a2a;
+  box-shadow: none;
+}
+
+.tab.active .tab-label {
+  color: #fff;
+}
+
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: #3b93ff;
+}
+
+.tab {
+  position: relative;
+}
