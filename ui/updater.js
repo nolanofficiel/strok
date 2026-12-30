@@ -37,7 +37,7 @@
     setState('idle', 'v' + version, 'Vérifier les mises à jour');
   }
 
-  function install() {
+  function startInstall() {
     if (busy || !pending) return;
     busy = true;
     setState('downloading', 'Téléchargement…', 'Téléchargement de la version ' + pending.version);
@@ -45,6 +45,14 @@
       busy = false;
       setState('error', 'Réessayer', 'Téléchargement impossible : ' + err);
     });
+  }
+
+  function install() {
+    if (busy || !pending) return;
+    // Demande confirmation si la toile n'est pas enregistrée (géré par app.js).
+    const ask = window.__xpenRequestUpdate;
+    if (typeof ask === 'function') ask(startInstall);
+    else startInstall();
   }
 
   function check(silent) {

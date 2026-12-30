@@ -11,8 +11,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent};
 
 const REPO: &str = "nolanofficiel/dessin";
 const INSTALLER_NAME: &str = "XPen-Studio-Setup.exe";
@@ -333,9 +333,97 @@ fn reset_zoom(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/* ============================================================
+   Position et taille de la fenêtre (gardées entre deux lancements)
+   ============================================================ */
+
+#[derive(Serialize, Deserialize, Clone)]
+struct WindowState {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    maximized: bool,
+}
+
+fn window_state_path() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let dir = base.join("XPen Studio");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join("window.json")
+}
+
+fn read_window_state() -> Option<WindowState> {
+    let txt = std::fs::read_to_string(window_state_path()).ok()?;
+    serde_json::from_str(&txt).ok()
+}
+
+fn write_window_state(st: &WindowState) {
+    if let Ok(txt) = serde_json::to_string(st) {
+        let _ = std::fs::write(window_state_path(), txt);
+    }
+}
+
+/// Enregistre la position et la taille de la fenêtre (écran, taille, état).
+fn remember_window(win: &WebviewWindow) {
+    let maximized = win.is_maximized().unwrap_or(false);
+    let minimized = win.is_minimized().unwrap_or(false);
+    let mut st = read_window_state().unwrap_or(WindowState {
+        x: 120,
+        y: 80,
+        w: 1440,
+        h: 900,
+        maximized: false,
+    });
+    st.maximized = maximized;
+    if !maximized && !minimized {
+        if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
+            if size.width >= 400 && size.height >= 300 && pos.x > -20000 && pos.y > -20000 {
+                st.x = pos.x;
+                st.y = pos.y;
+                st.w = size.width;
+                st.h = size.height;
+            }
+        }
+    }
+    write_window_state(&st);
+}
+
+/// Remet la fenêtre sur le même écran, à la même place qu'avant.
+fn restore_window(win: &WebviewWindow) {
+    if let Some(st) = read_window_state() {
+        if st.w >= 400 && st.h >= 300 {
+            let _ = win.set_size(PhysicalSize::new(st.w, st.h));
+        }
+        if st.x > -20000 && st.y > -20000 {
+            let _ = win.set_position(PhysicalPosition::new(st.x, st.y));
+        }
+        if st.maximized {
+            let _ = win.maximize();
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            if let Some(win) = app.get_webview_window("main") {
+                restore_window(&win);
+                let w = win.clone();
+                win.on_window_event(move |event| match event {
+                    WindowEvent::Moved(_)
+                    | WindowEvent::Resized(_)
+                    | WindowEvent::CloseRequested { .. } => {
+                        remember_window(&w);
+                    }
+                    _ => {}
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_version,
             check_update,

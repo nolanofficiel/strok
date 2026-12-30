@@ -944,6 +944,8 @@
   const project = { path: null, name: null, modified: false };
   let recentFiles = [];
   let pendingAction = null;
+  let pendingUpdate = null;
+  let modalMode = 'leave';
   let toastTimer = null;
 
   function tauriInvoke() {
@@ -1405,30 +1407,73 @@
     updateTitle();
   }
 
+  function showConfirm(mode, title, text, saveLabel, discardLabel) {
+    modalMode = mode;
+    $('#confirmTitle').textContent = title;
+    $('#confirmText').textContent = text;
+    $('#confirmSave').textContent = saveLabel;
+    $('#confirmDiscard').textContent = discardLabel;
+    $('#confirmCancel').textContent = 'Annuler';
+    $('#confirmModal').hidden = false;
+  }
+
   function guard(action) {
     if (state.drawing) return;
     if (project.modified) {
       pendingAction = action;
-      $('#confirmModal').hidden = false;
+      pendingUpdate = null;
+      showConfirm(
+        'leave',
+        'Modifications non enregistrées',
+        'Cette toile contient des modifications non enregistrées.',
+        'Enregistrer',
+        'Ne pas enregistrer'
+      );
       return;
     }
     action();
   }
 
+  // Appelé par updater.js avant d'installer une mise à jour.
+  function requestUpdateInstall(install) {
+    if (state.drawing) return;
+    if (!project.modified) {
+      install();
+      return;
+    }
+    pendingAction = null;
+    pendingUpdate = install;
+    showConfirm(
+      'update',
+      'Mise à jour',
+      'Votre toile contient des modifications non enregistrées. Êtes-vous sûr de vouloir faire la mise à jour sans enregistrer votre projet ?',
+      'Enregistrer et installer',
+      'Installer sans enregistrer'
+    );
+  }
+  window.__xpenRequestUpdate = requestUpdateInstall;
+
   function closeConfirm() {
     $('#confirmModal').hidden = true;
+    pendingAction = null;
+    pendingUpdate = null;
+    modalMode = 'leave';
   }
 
   function cancelPending() {
-    pendingAction = null;
     closeConfirm();
   }
 
   function runPending() {
     const action = pendingAction;
-    pendingAction = null;
+    const upd = pendingUpdate;
+    const mode = modalMode;
     closeConfirm();
-    if (action) action();
+    if (mode === 'update') {
+      if (upd) upd();
+    } else if (action) {
+      action();
+    }
   }
 
   /* ============================================================
@@ -1668,9 +1713,21 @@
     $('#newBtn').addEventListener('click', () => guard(newDocument));
     $('#openHomeBtn').addEventListener('click', () => guard(openDialog));
     $('#confirmSave').addEventListener('click', () => {
+      const wasUpdate = modalMode === 'update';
+      const upd = pendingUpdate;
+      const act = pendingAction;
       saveProject(false).then((ok) => {
-        if (ok) runPending();
-        else cancelPending();
+        if (!ok) {
+          if (wasUpdate) closeConfirm();
+          else cancelPending();
+          return;
+        }
+        closeConfirm();
+        if (wasUpdate) {
+          if (upd) upd();
+        } else if (act) {
+          act();
+        }
       });
     });
     $('#confirmDiscard').addEventListener('click', runPending);
