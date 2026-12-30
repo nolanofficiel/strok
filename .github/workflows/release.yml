@@ -15,38 +15,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Lire la version
-        shell: pwsh
-        run: |
-          $m = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1
-          $version = $m.Matches[0].Groups[1].Value
-          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Version : v$version"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
-
-      - name: Installer NSIS si besoin
-        shell: pwsh
-        run: |
-          if (!(Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y }
-
-      - name: Compiler l'application Rust
-        run: cargo build --release
-
-      - name: Créer l'installateur
-        shell: pwsh
-        run: |
-          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DVERSION=$env:VERSION" installer.nsi
-          if (!(Test-Path "XPen-Studio-Setup-$env:VERSION.exe")) { throw "Installateur manquant" }
-
-      - name: Publier la Release
-        uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}
-          name: XPen Studio v${{ env.VERSION }}
-          body: 'Installateur Windows de XPen Studio v${{ env.VERSION }}. L''application vérifie les mises à jour depuis cette page et s''installe toute seule.'
-          files: XPen-Studio-Setup-${{ env.VERSION }}.exe
-          draft: false
+          workspaces: src-tauri -> target
+
+      - name: Lire la version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'installateur et publier la version
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v${{ steps.ver.outputs.version }}
+          releaseName: 'XPen Studio v${{ steps.ver.outputs.version }}'
+          releaseBody: 'Installateur Windows de XPen Studio v${{ steps.ver.outputs.version }}. Les applications déjà installées se mettent à jour toutes seules.'
+          releaseDraft: false
           prerelease: false
+          args: ''
