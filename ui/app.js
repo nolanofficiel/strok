@@ -1917,10 +1917,14 @@
   }
 
   function menuItems() {
+    const hasDoc = () => !!cur();
     const activeItems = docs.map((d) => ({
       label: docName(d),
       check: () => d.id === activeDocId,
-      run: () => switchDoc(d.id),
+      run: () => {
+        if (!$('#home').hidden) showEditor();
+        switchDoc(d.id);
+      },
     }));
     return [
       {
@@ -1929,11 +1933,11 @@
           { label: 'Nouveau projet', shortcut: 'Ctrl+N', run: () => openNewDocDialog() },
           { label: 'Ouvrir…', shortcut: 'Ctrl+O', run: () => openDialog() },
           { sep: true },
-          { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => saveProject(false) },
-          { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', run: () => saveProject(true) },
-          { label: 'Exporter en PNG', shortcut: 'Ctrl+E', run: () => exportPNG() },
+          { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => saveProject(false), enabled: hasDoc },
+          { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', run: () => saveProject(true), enabled: hasDoc },
+          { label: 'Exporter en PNG', shortcut: 'Ctrl+E', run: () => exportPNG(), enabled: hasDoc },
           { sep: true },
-          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId) },
+          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId), enabled: hasDoc },
           { label: 'Accueil', run: () => requestHome(), enabled: () => !!docs.length },
           { sep: true },
           { label: 'Quitter', run: () => quitApp() },
@@ -1942,24 +1946,24 @@
       {
         label: 'Édition',
         items: () => [
-          { label: 'Annuler', shortcut: 'Ctrl+Z', run: undo, enabled: () => hIndex >= 0 },
-          { label: 'Rétablir', shortcut: 'Ctrl+Maj+Z', run: redo, enabled: () => hIndex < history.length - 1 },
+          { label: 'Annuler', shortcut: 'Ctrl+Z', run: undo, enabled: () => hasDoc() && hIndex >= 0 },
+          { label: 'Rétablir', shortcut: 'Ctrl+Maj+Z', run: redo, enabled: () => hasDoc() && hIndex < history.length - 1 },
           { sep: true },
-          { label: 'Effacer le calque', shortcut: 'Suppr', run: clearActiveLayer },
+          { label: 'Effacer le calque', shortcut: 'Suppr', run: clearActiveLayer, enabled: hasDoc },
         ],
       },
       {
         label: 'Objet',
         items: () => [
-          { label: 'Nouveau calque', run: addLayer, enabled: () => state.layers.length < MAX_LAYERS },
-          { label: 'Supprimer le calque', run: deleteActiveLayer, enabled: () => state.layers.length > 1 },
-          { label: 'Afficher / masquer le calque', run: toggleActiveLayerVisibility },
+          { label: 'Nouveau calque', run: addLayer, enabled: () => hasDoc() && state.layers.length < MAX_LAYERS },
+          { label: 'Supprimer le calque', run: deleteActiveLayer, enabled: () => hasDoc() && state.layers.length > 1 },
+          { label: 'Afficher / masquer le calque', run: toggleActiveLayerVisibility, enabled: hasDoc },
         ],
       },
       {
         label: 'Texte',
         items: () => [
-          { label: 'Ajouter un texte…', run: openTextDialog },
+          { label: 'Ajouter un texte…', run: openTextDialog, enabled: hasDoc },
         ],
       },
       {
@@ -1973,11 +1977,11 @@
       {
         label: 'Affichage',
         items: () => [
-          { label: 'Zoom avant', shortcut: 'Ctrl +', run: () => zoomCenter(1.25) },
-          { label: 'Zoom arrière', shortcut: 'Ctrl -', run: () => zoomCenter(1 / 1.25) },
-          { label: 'Taille réelle (100 %)', shortcut: 'Ctrl+0', run: resetView },
+          { label: 'Zoom avant', shortcut: 'Ctrl +', run: () => zoomCenter(1.25), enabled: hasDoc },
+          { label: 'Zoom arrière', shortcut: 'Ctrl -', run: () => zoomCenter(1 / 1.25), enabled: hasDoc },
+          { label: 'Taille réelle (100 %)', shortcut: 'Ctrl+0', run: resetView, enabled: hasDoc },
           { sep: true },
-          { label: 'Panneau des réglages', check: () => !$('#app').classList.contains('hide-panel'), run: togglePanel },
+          { label: 'Panneau des réglages', check: () => !$('#app').classList.contains('hide-panel'), run: togglePanel, enabled: hasDoc },
           { label: 'Plein écran', shortcut: 'F11', run: toggleFullscreen },
         ],
       },
@@ -1985,7 +1989,7 @@
         label: 'Fenêtre',
         items: () => [
           { label: 'Nouvel onglet', shortcut: 'Ctrl+N', run: () => openNewDocDialog() },
-          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId), enabled: () => !!activeDocId },
+          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId), enabled: hasDoc },
           { sep: true },
           ...activeItems,
         ],
@@ -2480,6 +2484,40 @@
   /* ============================================================
      Démarrage
      ============================================================ */
+  function setupTitlebar() {
+    const bar = $('#titlebar');
+    if (!bar) return;
+    const invoke = tauriInvoke();
+    if (!invoke) {
+      bar.classList.add('no-controls');
+      return;
+    }
+    let maxTimer = null;
+    const refresh = () => {
+      invoke('win_is_maximized')
+        .then((m) => {
+          const btn = $('#winMax');
+          if (!btn) return;
+          btn.classList.toggle('is-max', !!m);
+          btn.title = m ? 'Restaurer' : 'Agrandir';
+          btn.setAttribute('aria-label', btn.title);
+        })
+        .catch(() => {});
+    };
+    $('#winMin').addEventListener('click', () => invoke('win_minimize'));
+    $('#winMax').addEventListener('click', () => {
+      invoke('win_toggle_maximize')
+        .then(() => setTimeout(refresh, 80))
+        .catch(() => {});
+    });
+    $('#winClose').addEventListener('click', () => invoke('win_close'));
+    window.addEventListener('resize', () => {
+      clearTimeout(maxTimer);
+      maxTimer = setTimeout(refresh, 120);
+    });
+    refresh();
+  }
+
   function init() {
     loadSettings();
 
@@ -2489,6 +2527,7 @@
 
     syncControls();
     bindUI();
+    setupTitlebar();
     renderMenubar();
     loadRecentFiles();
     renderHomeRecent();

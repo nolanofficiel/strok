@@ -2017,3 +2017,130 @@ input[type="range"]::-moz-range-thumb {
     border-bottom: 1px solid var(--line);
   }
 }
+
+/* ---------- Barre de titre intégrée (menus + boutons Windows) ---------- */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.titlebar {
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  background: #171717;
+  border-bottom: 1px solid #262626;
+  position: relative;
+  z-index: 45;
+}
+
+.tb-logo {
+  width: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #3b93ff;
+  padding-left: 8px;
+  box-sizing: content-box;
+}
+
+.tb-logo .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.titlebar .menubar {
+  height: auto;
+  background: transparent;
+  border-bottom: 0;
+  padding: 0 2px;
+  position: static;
+  z-index: auto;
+}
+
+.titlebar .menu-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+
+.titlebar .menu-root {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.titlebar .menu-drop {
+  top: 31px;
+  left: 0;
+}
+
+.tb-drag {
+  flex: 1;
+  min-width: 24px;
+}
+
+.tb-controls {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+
+.tb-btn {
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: #cfcfcf;
+  border-radius: 0;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tb-btn:hover {
+  background: #2a2a2a;
+  color: #fff;
+}
+
+.tb-btn.tb-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+
+.tb-ico {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tb-ico.tb-restore {
+  display: none;
+  shape-rendering: auto;
+}
+
+.tb-btn.is-max .tb-max {
+  display: none;
+}
+
+.tb-btn.is-max .tb-restore {
+  display: block;
+}
+
+.titlebar.no-controls .tb-controls {
+  display: none;
+}
+
+/* Les écrans remplissent la place sous la barre de titre */
+.app,
+.home {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}

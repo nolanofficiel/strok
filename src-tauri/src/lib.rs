@@ -339,6 +339,46 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Réduit la fenêtre (bouton « Réduire » de la barre de titre).
+#[tauri::command]
+fn win_minimize(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.minimize();
+    }
+}
+
+/// Agrandit la fenêtre, ou la remet à sa taille normale. Renvoie le nouvel état.
+#[tauri::command]
+fn win_toggle_maximize(app: AppHandle) -> bool {
+    if let Some(win) = app.get_webview_window("main") {
+        if win.is_maximized().unwrap_or(false) {
+            let _ = win.unmaximize();
+            false
+        } else {
+            let _ = win.maximize();
+            true
+        }
+    } else {
+        false
+    }
+}
+
+/// Indique si la fenêtre est agrandie.
+#[tauri::command]
+fn win_is_maximized(app: AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.is_maximized().ok())
+        .unwrap_or(false)
+}
+
+/// Ferme la fenêtre (même chemin que le bouton Windows : demande de fermeture).
+#[tauri::command]
+fn win_close(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.close();
+    }
+}
+
 /* ============================================================
    Position et taille de la fenêtre (gardées entre deux lancements)
    ============================================================ */
@@ -438,7 +478,11 @@ pub fn run() {
             read_project,
             save_project,
             reset_zoom,
-            quit_app
+            quit_app,
+            win_minimize,
+            win_toggle_maximize,
+            win_is_maximized,
+            win_close
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au lancement de XPen Studio");
