@@ -830,6 +830,21 @@
     saveSettings();
   }
 
+  let sizeHudTimer = null;
+
+  function showSizeHud() {
+    const el = $('#sizeHud');
+    if (!el) return;
+    el.textContent = 'Taille : ' + state.size + ' px';
+    el.hidden = false;
+    el.classList.add('show');
+    if (sizeHudTimer) clearTimeout(sizeHudTimer);
+    sizeHudTimer = setTimeout(() => {
+      el.classList.remove('show');
+      sizeHudTimer = setTimeout(() => { el.hidden = true; }, 220);
+    }, 900);
+  }
+
   /* ============================================================
      Export PNG
      ============================================================ */
@@ -2041,6 +2056,28 @@
       resetView();
       return;
     }
+    // Taille du pinceau : crochets [ ], plus + / - (clavier ou raccourcis de tablette).
+    // Reconnu par le code de la touche (e.code) pour marcher sur tout clavier.
+    if (!typing || !t || t.id !== 'textInput') {
+      const inText = t && t.id === 'textInput';
+      if (!inText && !e.altKey) {
+        const small = e.code === 'BracketLeft' || key === '[' || key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract';
+        const big = e.code === 'BracketRight' || key === ']' || key === '+' || key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd';
+        if (small) {
+          e.preventDefault();
+          setSize(state.size - (state.size > 20 ? 4 : 1));
+          showSizeHud();
+          return;
+        }
+        if (big) {
+          e.preventDefault();
+          setSize(state.size + (state.size >= 20 ? 4 : 1));
+          showSizeHud();
+          return;
+        }
+      }
+    }
+
     if (typing || mod || e.altKey) return;
 
     if (e.code === 'Space') {
@@ -2057,14 +2094,6 @@
       return;
     }
 
-    if (key === '[') {
-      setSize(state.size - (state.size > 20 ? 4 : 1));
-      return;
-    }
-    if (key === ']') {
-      setSize(state.size + (state.size >= 20 ? 4 : 1));
-      return;
-    }
     for (const [id, cfg] of Object.entries(TOOLS)) {
       if (cfg.key === key) {
         selectTool(id);

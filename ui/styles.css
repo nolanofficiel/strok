@@ -1731,3 +1731,30 @@ input[type="range"]::-moz-range-thumb {
 .app.hide-panel .workspace {
   grid-template-columns: 64px minmax(0, 1fr);
 }
+
+/* ---------- Indicateur de taille (raccourcis pinceau) ---------- */
+.size-hud {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%) scale(0.96);
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: rgba(30, 30, 30, 0.92);
+  border: 1px solid #444;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+  pointer-events: none;
+  z-index: 55;
+  font-variant-numeric: tabular-nums;
+}
+
+.size-hud.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
