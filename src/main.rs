@@ -4,12 +4,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod paint;
+mod project;
 mod updater;
 mod wintab;
 
 use std::collections::HashMap;
+use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -76,6 +78,18 @@ enum UpdateState {
     Error(String),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Home,
+    Editor,
+}
+
+enum PendingAction {
+    Home,
+    New,
+    Open(PathBuf),
+}
+
 struct XPenApp {
     doc: Doc,
     view_buf: Vec<u8>,
@@ -119,6 +133,13 @@ struct XPenApp {
     update_manual: bool,
     auto_checked: bool,
     started: Instant,
+
+    screen: Screen,
+    current_file: Option<PathBuf>,
+    modified: bool,
+    recent: Vec<String>,
+    pending: Option<PendingAction>,
+    window_title: String,
 }
 
 impl XPenApp {
@@ -181,6 +202,12 @@ impl XPenApp {
             update_manual: false,
             auto_checked: false,
             started: Instant::now(),
+            screen: Screen::Home,
+            current_file: None,
+            modified: false,
+            recent: load_recent(),
+            pending: None,
+            window_title: String::new(),
         }
     }
 
@@ -315,6 +342,7 @@ impl XPenApp {
         if !erase {
             self.push_recent(self.color);
         }
+        self.modified = true;
         self.layers_dirty = true;
         self.dirty = true;
         ctx.request_repaint();
@@ -393,6 +421,7 @@ impl XPenApp {
             return;
         }
         if self.doc.undo() {
+            self.modified = true;
             self.layers_dirty = true;
             self.dirty = true;
         }
@@ -403,6 +432,7 @@ impl XPenApp {
             return;
         }
         if self.doc.redo() {
+            self.modified = true;
             self.layers_dirty = true;
             self.dirty = true;
         }
@@ -413,6 +443,7 @@ impl XPenApp {
             return;
         }
         self.doc.clear_active_layer();
+        self.modified = true;
         self.layers_dirty = true;
         self.dirty = true;
     }
@@ -433,6 +464,164 @@ impl XPenApp {
         match save_png(&path, &out) {
             Ok(()) => self.toast(format!("Image enregistrée : {}", path.display())),
             Err(e) => self.toast(format!("Export impossible : {e}")),
+        }
+    }
+
+    /* ---------- fichiers et accueil ---------- */
+
+    fn default_dir() -> PathBuf {
+        let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
+        let dir = PathBuf::from(home).join("Pictures").join("XPen Studio");
+        let _ = fs::create_dir_all(&dir);
+        dir
+    }
+
+    fn add_recent(&mut self, path: &Path) {
+        let s = path.to_string_lossy().to_string();
+        self.recent.retain(|x| x != &s);
+        self.recent.insert(0, s);
+        self.recent.truncate(8);
+        save_recent(&self.recent);
+    }
+
+    fn request_home(&mut self) {
+        if self.modified {
+            self.pending = Some(PendingAction::Home);
+        } else {
+            self.go_home();
+        }
+    }
+
+    fn go_home(&mut self) {
+        self.screen = Screen::Home;
+        self.recent.retain(|p| Path::new(p).exists());
+        save_recent(&self.recent);
+    }
+
+    fn request_new(&mut self) {
+        if self.modified {
+            self.pending = Some(PendingAction::New);
+        } else {
+            self.new_document();
+        }
+    }
+
+    fn new_document(&mut self) {
+        self.doc = Doc::new();
+        self.current_file = None;
+        self.modified = false;
+        self.reset_view();
+        self.layers_dirty = true;
+        self.dirty = true;
+        self.screen = Screen::Editor;
+        self.toast("Nouvelle toile créée");
+    }
+
+    fn request_open(&mut self, path: PathBuf) {
+        if self.modified {
+            self.pending = Some(PendingAction::Open(path));
+        } else {
+            self.open_path(path);
+        }
+    }
+
+    fn open_dialog(&mut self) {
+        let dir = Self::default_dir();
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Toile XPen Studio", &[project::EXTENSION])
+            .set_directory(dir)
+            .set_title("Ouvrir une toile XPen Studio")
+            .pick_file()
+        {
+            self.request_open(path);
+        }
+    }
+
+    fn open_path(&mut self, path: PathBuf) {
+        match project::load_doc(&path) {
+            Ok(doc) => {
+                self.doc = doc;
+                self.current_file = Some(path.clone());
+                self.modified = false;
+                self.reset_view();
+                self.layers_dirty = true;
+                self.dirty = true;
+                self.screen = Screen::Editor;
+                self.add_recent(&path);
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                self.toast(format!("Toile ouverte : {}", name));
+            }
+            Err(e) => {
+                self.toast(format!("Ouverture impossible : {}", e));
+            }
+        }
+    }
+
+    fn save_project(&mut self, save_as: bool) -> bool {
+        let path: Option<PathBuf> = if !save_as && self.current_file.is_some() {
+            self.current_file.clone()
+        } else {
+            let dir = Self::default_dir();
+            let suggested = self
+                .current_file
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| "dessin.xpen".to_string());
+            let picked = rfd::FileDialog::new()
+                .add_filter("Toile XPen Studio", &[project::EXTENSION])
+                .set_directory(dir)
+                .set_file_name(suggested)
+                .set_title("Enregistrer la toile")
+                .save_file();
+            picked.map(|mut p| {
+                let is_xpen = p
+                    .extension()
+                    .map(|e| e.eq_ignore_ascii_case(project::EXTENSION))
+                    .unwrap_or(false);
+                if !is_xpen {
+                    p.set_extension(project::EXTENSION);
+                }
+                p
+            })
+        };
+        let Some(path) = path else {
+            return false;
+        };
+        match project::save_doc(&self.doc, &path) {
+            Ok(()) => {
+                self.current_file = Some(path.clone());
+                self.modified = false;
+                self.add_recent(&path);
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                self.toast(format!("Toile enregistrée : {}", name));
+                true
+            }
+            Err(e) => {
+                self.toast(format!("Enregistrement impossible : {}", e));
+                false
+            }
+        }
+    }
+
+    fn run_pending(&mut self) {
+        match self.pending.take() {
+            Some(PendingAction::Home) => self.go_home(),
+            Some(PendingAction::New) => {
+                self.modified = false;
+                self.new_document();
+            }
+            Some(PendingAction::Open(p)) => {
+                self.modified = false;
+                self.open_path(p);
+            }
+            None => {}
         }
     }
 
@@ -528,19 +717,32 @@ impl XPenApp {
     /* ---------- clavier ---------- */
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.screen != Screen::Editor || self.pending.is_some() {
+            return;
+        }
         let ctrl = egui::Modifiers::CTRL;
         let undo = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::Z));
         let redo1 = ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, egui::Key::Z));
         let redo2 = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::Y));
+        let save_as = ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, egui::Key::S));
         let save = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::S));
+        let export = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::E));
         if undo {
             self.do_undo();
         }
         if redo1 || redo2 {
             self.do_redo();
         }
-        if save {
+        if export {
             self.export_png();
+        }
+        if save_as {
+            self.save_project(true);
+        } else if save {
+            self.save_project(false);
+        }
+        if save || save_as {
+            return;
         }
 
         // Zoom clavier : Ctrl + = (ou +), Ctrl + -, Ctrl + 0
@@ -719,10 +921,28 @@ impl XPenApp {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.is_fullscreen));
                         }
                         // Exporter PNG
-                        let export = egui::Button::new(egui::RichText::new("Exporter PNG").color(Color32::WHITE).strong()).fill(col_accent());
+                        let export = egui::Button::new(egui::RichText::new("Exporter PNG").color(Color32::WHITE).strong())
+                            .fill(col_accent())
+                            .on_hover_text("Exporter en image PNG (Ctrl+E)");
                         if ui.add(export).clicked() {
                             self.export_png();
                         }
+                        // Enregistrer la toile .xpen
+                        let save_btn = egui::Button::new("Enregistrer")
+                            .on_hover_text("Enregistrer la toile (Ctrl+S)\nCtrl+Maj+S : enregistrer sous");
+                        if ui.add(save_btn).clicked() {
+                            self.save_project(false);
+                        }
+                        // Ouvrir une toile .xpen
+                        if self.stroke.is_none() {
+                            if ui.add(egui::Button::new("Ouvrir").on_hover_text("Ouvrir une toile .xpen")).clicked() {
+                                self.open_dialog();
+                            }
+                            if ui.add(egui::Button::new("Accueil").on_hover_text("Retour à l'accueil")).clicked() {
+                                self.request_home();
+                            }
+                        }
+                        ui.separator();
                         // Effacer
                         if ui.add_enabled(self.stroke.is_none(), egui::Button::new("Effacer")).clicked() {
                             self.do_clear();
@@ -954,11 +1174,13 @@ impl XPenApp {
                     });
                     if add_clicked {
                         self.doc.add_layer();
+                        self.modified = true;
                         self.layers_dirty = true;
                         self.dirty = true;
                     }
                     if del_clicked {
                         self.doc.delete_active_layer();
+                        self.modified = true;
                         self.layers_dirty = true;
                         self.dirty = true;
                     }
@@ -981,6 +1203,7 @@ impl XPenApp {
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             if ui.checkbox(&mut self.doc.layers[idx].visible, "").changed() {
+                                                self.modified = true;
                                                 self.dirty = true;
                                             }
                                             if let Some(tid) = tex_id {
@@ -1005,10 +1228,221 @@ impl XPenApp {
                     let mut op_pct = self.doc.layers[self.doc.active].opacity * 100.0;
                     if ui.add(egui::Slider::new(&mut op_pct, 0.0..=100.0).text("Opacité du calque").fixed_decimals(0).suffix(" %")).changed() {
                         self.doc.layers[self.doc.active].opacity = op_pct / 100.0;
+                        self.modified = true;
                         self.dirty = true;
                     }
                 });
             });
+    }
+
+    fn update_title(&mut self, ctx: &egui::Context) {
+        let desired = match self.screen {
+            Screen::Home => "XPen Studio".to_string(),
+            Screen::Editor => {
+                let name = self
+                    .current_file
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "Sans titre".to_string());
+                if self.modified {
+                    format!("XPen Studio — {} •", name)
+                } else {
+                    format!("XPen Studio — {}", name)
+                }
+            }
+        };
+        if desired != self.window_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(desired.clone()));
+            self.window_title = desired;
+        }
+    }
+
+    /* ---------- écran d'accueil ---------- */
+
+    fn ui_home_top(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("home-top")
+            .exact_height(TOP_H)
+            .frame(
+                egui::Frame::none()
+                    .fill(col_panel())
+                    .inner_margin(egui::Margin::symmetric(14.0, 9.0)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    let logo_rect = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::hover()).0;
+                    ui.painter().rect_filled(logo_rect, Rounding::same(9.0), col_accent());
+                    let lc = logo_rect.center();
+                    ui.painter().circle_filled(lc + egui::vec2(0.0, -3.0), 5.0, col_white());
+                    ui.painter().circle_filled(lc + egui::vec2(4.0, 5.0), 4.0, Color32::from_rgb(200, 190, 255));
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("XPen Studio").strong().size(16.0).color(col_white()));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.ui_update_button(ctx, ui);
+                    });
+                });
+            });
+    }
+
+    fn ui_home(&mut self, ctx: &egui::Context) {
+        let mut create = false;
+        let mut open = false;
+        let mut open_recent: Option<PathBuf> = None;
+        let width = 620.0;
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(col_bg()))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.add_space(44.0);
+                    ui.vertical_centered(|ui| {
+                        let (logo_rect, _) = ui.allocate_exact_size(egui::vec2(68.0, 68.0), egui::Sense::hover());
+                        ui.painter().rect_filled(logo_rect, Rounding::same(20.0), col_accent());
+                        let c = logo_rect.center();
+                        ui.painter().circle_filled(c + egui::vec2(0.0, -8.0), 12.0, col_white());
+                        ui.painter().circle_filled(c + egui::vec2(9.0, 10.0), 9.0, Color32::from_rgb(200, 190, 255));
+                        ui.add_space(12.0);
+                        ui.label(egui::RichText::new("XPen Studio").strong().size(30.0).color(col_white()));
+                        ui.add_space(2.0);
+                        ui.label(
+                            egui::RichText::new("Dessin pour tablette XP-Pen · format de toile .xpen")
+                                .size(12.0)
+                                .color(col_muted()),
+                        );
+                        ui.add_space(26.0);
+                        ui.horizontal(|ui| {
+                            let total = 430.0;
+                            ui.add_space(((ui.available_width() - total) * 0.5).max(0.0));
+                            let create_btn = egui::Button::new(
+                                egui::RichText::new("＋  Créer une toile").size(15.0).strong().color(Color32::WHITE),
+                            )
+                            .fill(col_accent())
+                            .min_size(egui::vec2(210.0, 46.0));
+                            if ui.add(create_btn).clicked() {
+                                create = true;
+                            }
+                            ui.add_space(10.0);
+                            let open_btn = egui::Button::new(
+                                egui::RichText::new("Ouvrir une toile…").size(15.0).color(col_white()),
+                            )
+                            .fill(col_widget())
+                            .min_size(egui::vec2(210.0, 46.0));
+                            if ui.add(open_btn).clicked() {
+                                open = true;
+                            }
+                        });
+                    });
+                    ui.add_space(34.0);
+
+                    let avail_w = ui.available_width();
+                    ui.horizontal(|ui| {
+                        ui.add_space(((avail_w - width) * 0.5).max(0.0));
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(width, 0.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.label(egui::RichText::new("TOILES RÉCENTES").size(10.5).strong().color(col_muted()));
+                                ui.add_space(4.0);
+                                if self.recent.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new("Aucune toile pour l'instant. Crée ta première toile !")
+                                            .size(12.0)
+                                            .color(col_muted()),
+                                    );
+                                }
+                                for (i, path_str) in self.recent.clone().iter().enumerate() {
+                                    let path = PathBuf::from(path_str);
+                                    if !path.exists() {
+                                        continue;
+                                    }
+                                    let name = path
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().to_string())
+                                        .unwrap_or_default();
+                                    let date = format_mtime(&path);
+                                    let folder = path
+                                        .parent()
+                                        .map(|p| p.to_string_lossy().to_string())
+                                        .unwrap_or_default();
+                                    let fr = egui::Frame::none()
+                                        .fill(col_widget())
+                                        .rounding(Rounding::same(10.0))
+                                        .inner_margin(egui::Margin::symmetric(14.0, 10.0))
+                                        .show(ui, |ui| {
+                                            ui.set_width(width - 28.0);
+                                            ui.horizontal(|ui| {
+                                                ui.label(egui::RichText::new(name).strong().size(14.0).color(col_white()));
+                                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                                    ui.label(egui::RichText::new(date).size(11.0).color(col_muted()));
+                                                });
+                                            });
+                                            ui.label(egui::RichText::new(folder).size(10.5).color(col_muted()));
+                                        });
+                                    let id = ui.id().with(("recent-toile", i));
+                                    let resp = ui.interact(fr.response.rect, id, egui::Sense::click());
+                                    if resp.hovered() {
+                                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                    }
+                                    if resp.clicked() {
+                                        open_recent = Some(path);
+                                    }
+                                    ui.add_space(8.0);
+                                }
+                            },
+                        );
+                    });
+                    ui.add_space(24.0);
+                });
+            });
+
+        if create {
+            self.request_new();
+        }
+        if open {
+            self.open_dialog();
+        }
+        if let Some(p) = open_recent {
+            self.request_open(p);
+        }
+    }
+
+    fn ui_confirm(&mut self, ctx: &egui::Context) {
+        if self.pending.is_none() {
+            return;
+        }
+        let mut save_clicked = false;
+        let mut discard_clicked = false;
+        let mut cancel_clicked = false;
+        egui::Window::new("Modifications non enregistrées")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                ui.set_width(360.0);
+                ui.label("Cette toile contient des modifications non enregistrées.");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Enregistrer").clicked() {
+                        save_clicked = true;
+                    }
+                    if ui.button("Ne pas enregistrer").clicked() {
+                        discard_clicked = true;
+                    }
+                    if ui.button("Annuler").clicked() {
+                        cancel_clicked = true;
+                    }
+                });
+            });
+        if save_clicked {
+            if self.save_project(false) {
+                self.run_pending();
+            }
+        } else if discard_clicked {
+            self.run_pending();
+        } else if cancel_clicked {
+            self.pending = None;
+        }
     }
 
     fn ui_center(&mut self, ctx: &egui::Context) {
@@ -1077,6 +1511,45 @@ impl XPenApp {
     }
 }
 
+fn config_dir() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir());
+    base.join("XPen Studio")
+}
+
+fn load_recent() -> Vec<String> {
+    let path = config_dir().join("recent.json");
+    let Ok(txt) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let mut list: Vec<String> = serde_json::from_str(&txt).unwrap_or_default();
+    list.retain(|p| Path::new(p).exists());
+    list.truncate(8);
+    list
+}
+
+fn save_recent(list: &[String]) {
+    let dir = config_dir();
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    if let Ok(txt) = serde_json::to_string_pretty(list) {
+        let _ = fs::write(dir.join("recent.json"), txt);
+    }
+}
+
+fn format_mtime(path: &Path) -> String {
+    let Ok(meta) = fs::metadata(path) else {
+        return String::new();
+    };
+    let Ok(modified) = meta.modified() else {
+        return String::new();
+    };
+    let dt: chrono::DateTime<chrono::Local> = modified.into();
+    dt.format("%d/%m/%Y %H:%M").to_string()
+}
+
 /// Rectangle affiché de la toile : base ajustée, puis zoom et déplacement,
 /// avec un limitement pour qu'elle reste toujours partiellement visible.
 fn paper_rect_for(base: Rect, zoom: f32, pan: Vec2, stage: Rect) -> Rect {
@@ -1138,8 +1611,18 @@ impl eframe::App for XPenApp {
             self.live_pressure = 0.0;
         }
 
-        // 2. Mises à jour
+        // 2. Mises à jour + titre de la fenêtre
         self.drain_update_events(ctx);
+        self.update_title(ctx);
+
+        // Écran d'accueil
+        if self.screen == Screen::Home {
+            self.ui_home_top(ctx);
+            self.ui_home(ctx);
+            self.ui_confirm(ctx);
+            self.ui_toast(ctx);
+            return;
+        }
 
         // 3. Clavier
         self.handle_shortcuts(ctx);
@@ -1164,6 +1647,7 @@ impl eframe::App for XPenApp {
         self.ui_right(ctx);
         self.ui_center(ctx);
         self.ui_toast(ctx);
+        self.ui_confirm(ctx);
 
         if self.stroke.is_some() {
             ctx.request_repaint();

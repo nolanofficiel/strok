@@ -1,6 +1,6 @@
 [package]
 name = "xpen-studio"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2021"
 description = "Application de dessin pour tablette XP-Pen, en Rust natif"
 authors = ["nolanofficiel"]
@@ -11,6 +11,7 @@ winresource = "0.1"
 [dependencies]
 eframe = { version = "=0.29.1", default-features = false, features = ["glow", "default_fonts"] }
 png = "0.17"
+rfd = "0.14"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ureq = { version = "2", features = ["json"] }
 semver = "1"

@@ -376,6 +376,17 @@ impl Doc {
         doc
     }
 
+    /// Reconstruit un document depuis des calques chargés (fichier .xpen).
+    pub fn from_layers(layers: Vec<Layer>, active: usize, next_id: u64) -> Self {
+        Doc {
+            layers,
+            active,
+            next_id,
+            history: Vec::new(),
+            redo: Vec::new(),
+        }
+    }
+
     fn push_history(&mut self, entry: HistoryEntry) {
         self.redo.clear();
         self.history.push(entry);
