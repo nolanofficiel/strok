@@ -691,7 +691,7 @@
     const max = Number(el.max || 100);
     const val = Number(el.value);
     const p = max > min ? ((val - min) / (max - min)) * 100 : 0;
-    el.style.background = `linear-gradient(90deg, #7c8cff 0%, #a78bfa ${p}%, #1a2030 ${p}%)`;
+    el.style.background = `linear-gradient(90deg, #3b93ff 0%, #1677e8 ${p}%, #343434 ${p}%)`;
   }
 
   function refreshLayers() {
