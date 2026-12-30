@@ -137,7 +137,7 @@ struct XPenApp {
     screen: Screen,
     current_file: Option<PathBuf>,
     modified: bool,
-    recent: Vec<String>,
+    recent_files: Vec<String>,
     pending: Option<PendingAction>,
     window_title: String,
 }
@@ -205,7 +205,7 @@ impl XPenApp {
             screen: Screen::Home,
             current_file: None,
             modified: false,
-            recent: load_recent(),
+            recent_files: load_recent(),
             pending: None,
             window_title: String::new(),
         }
@@ -478,10 +478,10 @@ impl XPenApp {
 
     fn add_recent(&mut self, path: &Path) {
         let s = path.to_string_lossy().to_string();
-        self.recent.retain(|x| x != &s);
-        self.recent.insert(0, s);
-        self.recent.truncate(8);
-        save_recent(&self.recent);
+        self.recent_files.retain(|x| x != &s);
+        self.recent_files.insert(0, s);
+        self.recent_files.truncate(8);
+        save_recent(&self.recent_files);
     }
 
     fn request_home(&mut self) {
@@ -494,8 +494,8 @@ impl XPenApp {
 
     fn go_home(&mut self) {
         self.screen = Screen::Home;
-        self.recent.retain(|p| Path::new(p).exists());
-        save_recent(&self.recent);
+        self.recent_files.retain(|p| Path::new(p).exists());
+        save_recent(&self.recent_files);
     }
 
     fn request_new(&mut self) {
@@ -922,23 +922,32 @@ impl XPenApp {
                         }
                         // Exporter PNG
                         let export = egui::Button::new(egui::RichText::new("Exporter PNG").color(Color32::WHITE).strong())
-                            .fill(col_accent())
-                            .on_hover_text("Exporter en image PNG (Ctrl+E)");
-                        if ui.add(export).clicked() {
+                            .fill(col_accent());
+                        if ui.add(export).on_hover_text("Exporter en image PNG (Ctrl+E)").clicked() {
                             self.export_png();
                         }
                         // Enregistrer la toile .xpen
-                        let save_btn = egui::Button::new("Enregistrer")
-                            .on_hover_text("Enregistrer la toile (Ctrl+S)\nCtrl+Maj+S : enregistrer sous");
-                        if ui.add(save_btn).clicked() {
+                        if ui
+                            .add(egui::Button::new("Enregistrer"))
+                            .on_hover_text("Enregistrer la toile (Ctrl+S)\nCtrl+Maj+S : enregistrer sous")
+                            .clicked()
+                        {
                             self.save_project(false);
                         }
                         // Ouvrir une toile .xpen
                         if self.stroke.is_none() {
-                            if ui.add(egui::Button::new("Ouvrir").on_hover_text("Ouvrir une toile .xpen")).clicked() {
+                            if ui
+                                .add(egui::Button::new("Ouvrir"))
+                                .on_hover_text("Ouvrir une toile .xpen")
+                                .clicked()
+                            {
                                 self.open_dialog();
                             }
-                            if ui.add(egui::Button::new("Accueil").on_hover_text("Retour à l'accueil")).clicked() {
+                            if ui
+                                .add(egui::Button::new("Accueil"))
+                                .on_hover_text("Retour à l'accueil")
+                                .clicked()
+                            {
                                 self.request_home();
                             }
                         }
@@ -1343,14 +1352,14 @@ impl XPenApp {
                             |ui| {
                                 ui.label(egui::RichText::new("TOILES RÉCENTES").size(10.5).strong().color(col_muted()));
                                 ui.add_space(4.0);
-                                if self.recent.is_empty() {
+                                if self.recent_files.is_empty() {
                                     ui.label(
                                         egui::RichText::new("Aucune toile pour l'instant. Crée ta première toile !")
                                             .size(12.0)
                                             .color(col_muted()),
                                     );
                                 }
-                                for (i, path_str) in self.recent.clone().iter().enumerate() {
+                                for (i, path_str) in self.recent_files.clone().iter().enumerate() {
                                     let path = PathBuf::from(path_str);
                                     if !path.exists() {
                                         continue;
