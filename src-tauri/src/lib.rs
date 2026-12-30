@@ -323,33 +323,27 @@ fn save_project(
     Ok(Some(path.to_string_lossy().to_string()))
 }
 
+/// Remet le zoom de la page à 100 %. L'interface ne doit jamais zoomer :
+/// quand on zoome, seule la toile change.
+#[tauri::command]
+fn reset_zoom(app: AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_zoom(1.0);
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .setup(|app| {
-            // Verrouille le zoom de la page web : quand on zoome, seule la toile
-            // doit changer, jamais l'interface (menus, panneaux, textes).
-            let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
-                let Some(win) = handle.get_webview_window("main") else {
-                    break;
-                };
-                if let Ok(z) = win.zoom() {
-                    if (z - 1.0).abs() > 0.001 {
-                        let _ = win.set_zoom(1.0);
-                    }
-                }
-                std::thread::sleep(Duration::from_millis(120));
-            });
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             app_version,
             check_update,
             install_update,
             pick_open_project,
             read_project,
-            save_project
+            save_project,
+            reset_zoom
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au lancement de XPen Studio");

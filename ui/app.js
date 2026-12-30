@@ -1606,6 +1606,16 @@
       if (mod && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
     }, { capture: true });
 
+    // Si la page a quand même zoomé (raccourci du système), on la remet à 100 %.
+    const baseDpr = window.devicePixelRatio || 1;
+    if (tauriInvoke()) {
+      setInterval(() => {
+        if (Math.abs((window.devicePixelRatio || 1) - baseDpr) > 0.01) {
+          tauriInvoke()('reset_zoom').catch(() => {});
+        }
+      }, 200);
+    }
+
     // Zoom de la toile : Ctrl + molette (autour du pointeur)
     stage.addEventListener('wheel', (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
