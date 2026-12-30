@@ -1132,6 +1132,57 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text);
 }
 
+/* Dépôt de fichiers : importer une image ou un PDF */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 14, 20, 0.72);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.drop-overlay.show {
+  display: flex;
+}
+
+.drop-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 56px;
+  border: 2px dashed var(--accent, #3b93ff);
+  border-radius: 20px;
+  background: rgba(28, 28, 28, 0.92);
+  color: #f2f4f8;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.drop-box .icon {
+  width: 34px;
+  height: 34px;
+  color: #6fb1ff;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drop-box strong {
+  font-size: 18px;
+}
+
+.drop-box span {
+  font-size: 13px;
+  color: var(--muted, #a3a8b3);
+}
+
 /* Curseur de déplacement : main SVG nette (le « grab » natif est pixelisé). */
 body.space-pan .stage,
 body.space-pan #view,

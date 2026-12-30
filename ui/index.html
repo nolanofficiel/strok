@@ -187,6 +187,16 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
   </div>
 
   <input type="file" id="fileInput" accept=".strok,.xpen" hidden>
+  <input type="file" id="importInput" accept="image/*,.pdf,.svg" multiple hidden>
+
+  <!-- Dépôt de fichiers : importer une image ou un PDF -->
+  <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+    <div class="drop-box">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      <strong>Déposez pour importer</strong>
+      <span>Image ou PDF, ajouté sur un nouveau calque</span>
+    </div>
+  </div>
 
   <!-- Fenêtre de confirmation -->
   <div class="modal-backdrop" id="confirmModal" hidden>

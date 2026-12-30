@@ -909,6 +909,267 @@
   }
 
   /* ============================================================
+     Import : images et PDF (menu Fichier > Importer, glisser-déposer)
+     ============================================================ */
+  const IMPORT_MAX_BYTES = 80 * 1024 * 1024;
+  const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif', 'ico'];
+  let pdfLibPromise = null;
+
+  function fileExt(name) {
+    const m = /\.([a-z0-9]+)$/i.exec(String(name || ''));
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  // pdf.js est chargé seulement quand on importe un PDF.
+  function loadPdfLib() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfLibPromise) return pdfLibPromise;
+    // pdf.js est fourni avec l'application : l'import PDF marche aussi hors ligne.
+    const base = 'vendor/pdfjs/';
+    pdfLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = base + 'pdf.min.js';
+      s.onload = () => {
+        if (!window.pdfjsLib) {
+          reject(new Error('bibliothèque PDF indisponible'));
+          return;
+        }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = () => reject(new Error('bibliothèque PDF introuvable'));
+      document.head.appendChild(s);
+    });
+    pdfLibPromise.catch(() => { pdfLibPromise = null; });
+    return pdfLibPromise;
+  }
+
+  function decodeWithImg(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          URL.revokeObjectURL(url);
+          reject(new Error('image sans taille lisible'));
+          return;
+        }
+        resolve({
+          w,
+          h,
+          draw: (ctx, dx, dy, dw, dh) => ctx.drawImage(img, dx, dy, dw, dh),
+        });
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('image illisible'));
+      };
+      img.src = url;
+    });
+  }
+
+  // Transforme un fichier en source dessinable : { w, h, pages?, draw(ctx, dx, dy, dw, dh) }.
+  async function decodeImportFile(name, buffer) {
+    const ext = fileExt(name);
+    if (ext === 'pdf') {
+      const lib = await loadPdfLib();
+      const pdf = await lib.getDocument({ data: new Uint8Array(buffer) }).promise;
+      const page = await pdf.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const longSide = Math.max(base.width, base.height);
+      // Rendu assez grand pour rester net, sans dépasser 4096 px de côté.
+      const scale = Math.min(Math.max(1.5, 1600 / longSide), 4096 / longSide);
+      const viewport = page.getViewport({ scale });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(viewport.width));
+      c.height = Math.max(1, Math.round(viewport.height));
+      const cx = c.getContext('2d');
+      cx.fillStyle = '#ffffff';
+      cx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: cx, viewport }).promise;
+      return {
+        w: c.width,
+        h: c.height,
+        pages: pdf.numPages,
+        draw: (ctx, dx, dy, dw, dh) => ctx.drawImage(c, dx, dy, dw, dh),
+      };
+    }
+    if (IMAGE_EXT.includes(ext) || !ext) {
+      const blob = new Blob([buffer]);
+      try {
+        const bmp = await createImageBitmap(blob);
+        return {
+          w: bmp.width,
+          h: bmp.height,
+          draw: (ctx, dx, dy, dw, dh) => ctx.drawImage(bmp, dx, dy, dw, dh),
+        };
+      } catch (_) {
+        return await decodeWithImg(blob);
+      }
+    }
+    throw new Error('format non pris en charge (images et PDF seulement)');
+  }
+
+  function importLayerName(name) {
+    const base = String(name || 'Image').replace(/\.[a-z0-9]+$/i, '').trim();
+    return (base || 'Image').slice(0, 40);
+  }
+
+  async function importOne(name, buffer) {
+    const src = await decodeImportFile(name, buffer);
+    if (!(src.w > 0 && src.h > 0)) throw new Error('contenu illisible');
+
+    // Aucune toile ouverte (accueil) : on crée une toile à la taille de l'image.
+    let created = false;
+    if (!cur()) {
+      const cw = Math.max(64, Math.min(8192, Math.round(src.w)));
+      const ch = Math.max(64, Math.min(8192, Math.round(src.h)));
+      newDocument(importLayerName(name), cw, ch);
+      created = true;
+    }
+    if (!cur()) throw new Error('aucune toile');
+    if (!created && state.layers.length >= MAX_LAYERS) {
+      throw new Error('nombre maximum de calques atteint (' + MAX_LAYERS + ')');
+    }
+
+    const fit = Math.min(DW / src.w, DH / src.h, 1);
+    const dw = Math.max(1, Math.round(src.w * fit));
+    const dh = Math.max(1, Math.round(src.h * fit));
+    const dx = Math.round((DW - dw) / 2);
+    const dy = Math.round((DH - dh) / 2);
+
+    const layer = createLayer(importLayerName(name), DW, DH);
+    layer.ctx.imageSmoothingEnabled = true;
+    layer.ctx.imageSmoothingQuality = 'high';
+    src.draw(layer.ctx, dx, dy, dw, dh);
+    updateThumb(layer);
+
+    if (created) {
+      // Nouvelle toile : le calque vide de départ est remplacé par l'image.
+      state.layers = [layer];
+      state.activeId = layer.id;
+      history = [];
+      hIndex = -1;
+    } else {
+      const idx = state.layers.findIndex((l) => l.id === state.activeId);
+      state.layers.splice(idx + 1, 0, layer);
+      state.activeId = layer.id;
+      pushHistory({ type: 'layer-add', layer, index: idx + 1 });
+    }
+    refreshLayers();
+    render();
+    setModified(true);
+    fitPaper();
+    updateHistoryButtons();
+    return { name: importLayerName(name), pages: src.pages || 0 };
+  }
+
+  async function importFiles(files) {
+    if (state.drawing || !files || !files.length) return 0;
+    let ok = 0;
+    for (const f of files) {
+      try {
+        const buf = f.buffer instanceof ArrayBuffer ? f.buffer : f.buffer.buffer;
+        if (!buf || buf.byteLength > IMPORT_MAX_BYTES) throw new Error('fichier trop volumineux (80 Mo maximum)');
+        const info = await importOne(f.name, buf);
+        ok++;
+        toast(
+          info.pages > 0
+            ? 'PDF importé' + (info.pages > 1 ? ' (page 1 sur ' + info.pages + ')' : '') + ' : ' + info.name
+            : 'Image importée : ' + info.name
+        );
+      } catch (err) {
+        toast('Import impossible : ' + (f.name || 'fichier') + ' — ' + (err && err.message ? err.message : err));
+      }
+    }
+    return ok;
+  }
+
+  function importFromDialog() {
+    if (state.drawing) return;
+    const invoke = tauriInvoke();
+    if (invoke) {
+      invoke('pick_import_files')
+        .then((res) => {
+          if (!res || !res.length) return;
+          return importFiles(res.map((f) => ({ name: f.name, buffer: base64ToBytes(f.data) })));
+        })
+        .catch((err) => toast('Import impossible : ' + err));
+    } else {
+      const input = $('#importInput');
+      input.value = '';
+      input.click();
+    }
+  }
+
+  function setupFileDrop() {
+    const overlay = $('#dropOverlay');
+    const show = () => { if (overlay) overlay.classList.add('show'); };
+    const hide = () => { if (overlay) overlay.classList.remove('show'); };
+
+    if (tauriInvoke()) {
+      // Application Windows : Tauri reçoit les fichiers déposés avec leur chemin.
+      const t = window.__TAURI__;
+      if (t && t.event && t.event.listen) {
+        t.event.listen('tauri://drag-enter', show);
+        t.event.listen('tauri://drag-over', show);
+        t.event.listen('tauri://drag-leave', hide);
+        t.event.listen('tauri://drag-drop', (ev) => {
+          hide();
+          const paths = ev && ev.payload && Array.isArray(ev.payload.paths) ? ev.payload.paths : [];
+          if (!paths.length) return;
+          tauriInvoke()('read_import_files', { paths })
+            .then((res) => importFiles((res || []).map((f) => ({ name: f.name, buffer: base64ToBytes(f.data) }))))
+            .catch((err) => toast('Import impossible : ' + err));
+        });
+      }
+      return;
+    }
+
+    // Navigateur : glisser-déposer classique.
+    let depth = 0;
+    const hasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+    window.addEventListener('dragenter', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      show();
+    });
+    window.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) hide();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      hide();
+      const list = Array.from(e.dataTransfer.files || []);
+      if (!list.length) return;
+      (async () => {
+        const files = [];
+        for (const f of list) {
+          try {
+            files.push({ name: f.name, buffer: await f.arrayBuffer() });
+          } catch (_) {
+            toast('Import impossible : ' + f.name + ' — lecture impossible');
+          }
+        }
+        await importFiles(files);
+      })();
+    });
+  }
+
+  /* ============================================================
      Mise en page
      ============================================================ */
   function fitPaper() {
@@ -2019,6 +2280,7 @@
         items: () => [
           { label: 'Nouveau projet', shortcut: 'Ctrl+N', run: () => openNewDocDialog() },
           { label: 'Ouvrir…', shortcut: 'Ctrl+O', run: () => openDialog() },
+          { label: 'Importer une image ou un PDF…', run: () => importFromDialog() },
           { sep: true },
           { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => saveProject(false), enabled: hasDoc },
           { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', run: () => saveProject(true), enabled: hasDoc },
@@ -2530,6 +2792,20 @@
         .then((buf) => loadBytes(buf, null, file.name))
         .catch((err) => toast('Ouverture impossible : ' + err));
     });
+    $('#importInput').addEventListener('change', async (e) => {
+      const list = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!list.length) return;
+      const files = [];
+      for (const f of list) {
+        try {
+          files.push({ name: f.name, buffer: await f.arrayBuffer() });
+        } catch (_) {
+          toast('Import impossible : ' + f.name + ' — lecture impossible');
+        }
+      }
+      await importFiles(files);
+    });
 
     // Empêche le zoom de la page (WebView2) : seul le canevas zoome.
     window.addEventListener('wheel', (e) => {
@@ -2623,6 +2899,7 @@
     syncControls();
     bindUI();
     setupTitlebar();
+    setupFileDrop();
     renderMenubar();
     loadRecentFiles();
     renderHomeRecent();

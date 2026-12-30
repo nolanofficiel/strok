@@ -383,6 +383,73 @@ fn win_close(app: AppHandle) {
 }
 
 /* ============================================================
+   Import : images et PDF (menu Fichier > Importer, glisser-déposer)
+   ============================================================ */
+
+const IMPORT_MAX_BYTES: u64 = 80 * 1024 * 1024;
+
+/// Fichier à importer : nom et contenu encodés en base64.
+#[derive(Serialize, Clone)]
+pub struct ImportedFile {
+    name: String,
+    data: String,
+}
+
+fn read_import_path(path: &Path) -> Result<ImportedFile, String> {
+    let meta = std::fs::metadata(path).map_err(|e| format!("lecture impossible ({e})"))?;
+    if !meta.is_file() {
+        return Err("ce n'est pas un fichier".into());
+    }
+    if meta.len() > IMPORT_MAX_BYTES {
+        return Err(format!(
+            "fichier trop volumineux ({} Mo maximum)",
+            IMPORT_MAX_BYTES / 1024 / 1024
+        ));
+    }
+    let bytes = std::fs::read(path).map_err(|e| format!("lecture impossible ({e})"))?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "fichier".to_string());
+    Ok(ImportedFile {
+        name,
+        data: STANDARD.encode(bytes),
+    })
+}
+
+/// Ouvre une boîte de dialogue pour choisir une ou plusieurs images ou PDF.
+#[tauri::command]
+fn pick_import_files() -> Result<Vec<ImportedFile>, String> {
+    let picked = rfd::FileDialog::new()
+        .add_filter(
+            "Image ou PDF",
+            &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "pdf"],
+        )
+        .set_title("Importer une image ou un PDF")
+        .pick_files()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for p in picked {
+        out.push(read_import_path(&p)?);
+    }
+    Ok(out)
+}
+
+/// Lit les fichiers déposés sur la fenêtre (glisser-déposer).
+#[tauri::command]
+fn read_import_files(paths: Vec<String>) -> Result<Vec<ImportedFile>, String> {
+    let mut out = Vec::new();
+    for p in paths {
+        let path = PathBuf::from(&p);
+        if path.is_dir() {
+            continue;
+        }
+        out.push(read_import_path(&path)?);
+    }
+    Ok(out)
+}
+
+/* ============================================================
    Position et taille de la fenêtre (gardées entre deux lancements)
    ============================================================ */
 
@@ -485,7 +552,9 @@ pub fn run() {
             win_minimize,
             win_toggle_maximize,
             win_is_maximized,
-            win_close
+            win_close,
+            pick_import_files,
+            read_import_files
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au lancement de Strok");
