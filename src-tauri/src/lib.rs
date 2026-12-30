@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const REPO: &str = "nolanofficiel/dessin";
 const INSTALLER_NAME: &str = "XPen-Studio-Setup.exe";
@@ -326,6 +326,23 @@ fn save_project(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            // Verrouille le zoom de la page web : quand on zoome, seule la toile
+            // doit changer, jamais l'interface (menus, panneaux, textes).
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                let Some(win) = handle.get_webview_window("main") else {
+                    break;
+                };
+                if let Ok(z) = win.zoom() {
+                    if (z - 1.0).abs() > 0.001 {
+                        let _ = win.set_zoom(1.0);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(120));
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_version,
             check_update,

@@ -1597,7 +1597,16 @@
         .catch((err) => toast('Ouverture impossible : ' + err));
     });
 
-    // Zoom : Ctrl + molette (autour du pointeur)
+    // Empêche le zoom de la page (WebView2) : seul le canevas zoome.
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    }, { capture: true, passive: false });
+    window.addEventListener('keydown', (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
+    }, { capture: true });
+
+    // Zoom de la toile : Ctrl + molette (autour du pointeur)
     stage.addEventListener('wheel', (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
