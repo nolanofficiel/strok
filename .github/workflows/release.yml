@@ -1,0 +1,41 @@
+name: Publier une version
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'installateur et publier la version
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'XPen Studio ${{ github.ref_name }}'
+          releaseBody: 'Installateur Windows de XPen Studio ${{ github.ref_name }}. Les applications déjà installées se mettent à jour toutes seules.'
+          releaseDraft: false
+          prerelease: false
+          args: ''
