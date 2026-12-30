@@ -189,6 +189,51 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
     </div>
   </div>
 
+  <!-- Fenêtre Nouveau document -->
+  <div class="modal-backdrop" id="newDocModal" hidden>
+    <div class="newdoc-box" role="dialog" aria-modal="true" aria-labelledby="newDocTitle">
+      <div class="newdoc-head">
+        <h2 id="newDocTitle">Nouveau document</h2>
+        <button type="button" class="newdoc-x" id="newDocX" title="Fermer">×</button>
+      </div>
+      <div class="newdoc-body">
+        <div class="newdoc-main">
+          <div class="newdoc-section">Vos formats</div>
+          <div class="newdoc-presets" id="newDocPresets"></div>
+        </div>
+        <aside class="newdoc-side">
+          <div class="newdoc-section">Détails du document</div>
+          <label class="newdoc-field">
+            <span>Nom</span>
+            <input type="text" id="newDocName" class="text-input" value="Sans titre" maxlength="60" spellcheck="false" autocomplete="off">
+          </label>
+          <div class="newdoc-row">
+            <label class="newdoc-field">
+              <span>Largeur</span>
+              <input type="number" id="newDocW" class="text-input" min="64" max="8192" step="1" value="1920">
+            </label>
+            <label class="newdoc-field">
+              <span>Hauteur</span>
+              <input type="number" id="newDocH" class="text-input" min="64" max="8192" step="1" value="1200">
+            </label>
+          </div>
+          <div class="newdoc-field">
+            <span>Orientation</span>
+            <div class="newdoc-orient">
+              <button type="button" class="newdoc-orient-btn" id="newDocLand">Paysage</button>
+              <button type="button" class="newdoc-orient-btn" id="newDocPort">Portrait</button>
+            </div>
+          </div>
+          <p class="newdoc-hint" id="newDocHint">Taille en pixels (64 à 8192).</p>
+        </aside>
+      </div>
+      <div class="newdoc-foot">
+        <button type="button" class="btn" id="newDocCancel">Fermer</button>
+        <button type="button" class="btn primary" id="newDocCreate">Créer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Fenêtre texte -->
   <div class="modal-backdrop" id="textModal" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="textTitle">

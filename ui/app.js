@@ -4,8 +4,10 @@
   /* ============================================================
      Constantes
      ============================================================ */
-  const DOC_W = 1920;
-  const DOC_H = 1200;
+  const DEFAULT_W = 1920;
+  const DEFAULT_H = 1200;
+  let DW = DEFAULT_W;
+  let DH = DEFAULT_H;
   const HISTORY_LIMIT = 20;
   const MAX_LAYERS = 8;
   const STORAGE_KEY = 'xpen-studio-v1';
@@ -31,8 +33,8 @@
 
   const view = $('#view');
   const vctx = view.getContext('2d');
-  view.width = DOC_W;
-  view.height = DOC_H;
+  view.width = DW;
+  view.height = DH;
 
   const stage = $('#stage');
   const wrap = $('#paperWrap');
@@ -40,14 +42,14 @@
 
   // Tampon de trait (la ligne en cours de dessin)
   const strokeCanvas = document.createElement('canvas');
-  strokeCanvas.width = DOC_W;
-  strokeCanvas.height = DOC_H;
+  strokeCanvas.width = DW;
+  strokeCanvas.height = DH;
   const sctx = strokeCanvas.getContext('2d');
 
   // Tampon de calcul pour la gomme en direct
   const scratch = document.createElement('canvas');
-  scratch.width = DOC_W;
-  scratch.height = DOC_H;
+  scratch.width = DW;
+  scratch.height = DH;
   const xctx = scratch.getContext('2d');
 
   /* ============================================================
@@ -107,10 +109,10 @@
   /* ============================================================
      Calques
      ============================================================ */
-  function createLayer(name) {
+  function createLayer(name, w, h) {
     const canvas = document.createElement('canvas');
-    canvas.width = DOC_W;
-    canvas.height = DOC_H;
+    canvas.width = w || DW;
+    canvas.height = h || DH;
     const thumb = document.createElement('canvas');
     thumb.width = 72;
     thumb.height = 45;
@@ -172,7 +174,7 @@
     vctx.globalAlpha = 1;
     vctx.globalCompositeOperation = 'source-over';
     vctx.fillStyle = '#ffffff';
-    vctx.fillRect(0, 0, DOC_W, DOC_H);
+    vctx.fillRect(0, 0, DW, DH);
 
     for (const layer of state.layers) {
       if (!layer.visible) continue;
@@ -183,7 +185,7 @@
         xctx.setTransform(1, 0, 0, 1, 0, 0);
         xctx.globalAlpha = 1;
         xctx.globalCompositeOperation = 'source-over';
-        xctx.clearRect(0, 0, DOC_W, DOC_H);
+        xctx.clearRect(0, 0, DW, DH);
         xctx.drawImage(layer.canvas, 0, 0);
         xctx.globalAlpha = state.opacity;
         xctx.globalCompositeOperation = 'destination-out';
@@ -295,8 +297,8 @@
 
   function pointFromEvent(e) {
     const r = view.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * DOC_W;
-    const y = ((e.clientY - r.top) / r.height) * DOC_H;
+    const x = ((e.clientX - r.left) / r.width) * DW;
+    const y = ((e.clientY - r.top) / r.height) * DH;
     let p = 1;
     if (state.pressure && e.pointerType === 'pen') {
       p = e.pressure;
@@ -323,7 +325,7 @@
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.globalCompositeOperation = 'source-over';
     sctx.globalAlpha = 1;
-    sctx.clearRect(0, 0, DOC_W, DOC_H);
+    sctx.clearRect(0, 0, DW, DH);
 
     stroke = {
       cfg,
@@ -413,11 +415,11 @@
       ctx.restore();
 
       updateThumb(layer);
-      const after = ctx.getImageData(0, 0, DOC_W, DOC_H);
+      const after = ctx.getImageData(0, 0, DW, DH);
       pushHistory({ type: 'pixel', layerId: layer.id, after });
     }
 
-    sctx.clearRect(0, 0, DOC_W, DOC_H);
+    sctx.clearRect(0, 0, DW, DH);
     stroke = null;
     state.drawing = false;
     state.eraseMode = false;
@@ -532,9 +534,9 @@
 
   function pickColor(e) {
     const r = view.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - r.left) / r.width) * DOC_W);
-    const y = Math.floor(((e.clientY - r.top) / r.height) * DOC_H);
-    if (x < 0 || y < 0 || x >= DOC_W || y >= DOC_H) return;
+    const x = Math.floor(((e.clientX - r.left) / r.width) * DW);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * DH);
+    if (x < 0 || y < 0 || x >= DW || y >= DH) return;
     render();
     const d = vctx.getImageData(x, y, 1, 1).data;
     const hex = rgbToHex(d[0], d[1], d[2]);
@@ -590,7 +592,7 @@
 
   function applySnapshot(layer, snap) {
     if (snap) layer.ctx.putImageData(snap, 0, 0);
-    else layer.ctx.clearRect(0, 0, DOC_W, DOC_H);
+    else layer.ctx.clearRect(0, 0, DW, DH);
     updateThumb(layer);
   }
 
@@ -683,7 +685,7 @@
     if (state.drawing) return;
     const layer = activeLayer();
     if (!layer) return;
-    layer.ctx.clearRect(0, 0, DOC_W, DOC_H);
+    layer.ctx.clearRect(0, 0, DW, DH);
     updateThumb(layer);
     pushHistory({ type: 'pixel', layerId: layer.id, after: null });
     render();
@@ -850,11 +852,11 @@
      ============================================================ */
   function exportPNG() {
     const out = document.createElement('canvas');
-    out.width = DOC_W;
-    out.height = DOC_H;
+    out.width = DW;
+    out.height = DH;
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, DOC_W, DOC_H);
+    ctx.fillRect(0, 0, DW, DH);
     for (const layer of state.layers) {
       if (!layer.visible) continue;
       ctx.globalAlpha = layer.opacity;
@@ -891,10 +893,10 @@
     const pad = window.innerWidth < 640 ? 16 : 40;
     const sw = Math.max(120, stage.clientWidth - pad);
     const sh = Math.max(80, stage.clientHeight - pad);
-    const scale = Math.min(sw / DOC_W, sh / DOC_H);
+    const scale = Math.min(sw / DW, sh / DH);
     viewState.fitScale = scale;
-    wrap.style.width = Math.floor(DOC_W * scale) + 'px';
-    wrap.style.height = Math.floor(DOC_H * scale) + 'px';
+    wrap.style.width = Math.floor(DW * scale) + 'px';
+    wrap.style.height = Math.floor(DH * scale) + 'px';
     clampPan();
     applyView();
     updateRingSize();
@@ -903,6 +905,24 @@
   /* ============================================================
      Zoom / déplacement de la toile
      ============================================================ */
+  // Taille de la toile active : redimensionne les tampons de travail.
+  function setDocSize(w, h) {
+    DW = w;
+    DH = h;
+    if (view.width !== w || view.height !== h) {
+      view.width = w;
+      view.height = h;
+    }
+    if (strokeCanvas.width !== w || strokeCanvas.height !== h) {
+      strokeCanvas.width = w;
+      strokeCanvas.height = h;
+    }
+    if (scratch.width !== w || scratch.height !== h) {
+      scratch.width = w;
+      scratch.height = h;
+    }
+  }
+
   function clampPan() {
     const v = viewState;
     const w = wrap.offsetWidth * v.zoom;
@@ -1047,8 +1067,8 @@
     const hv = new DataView(head.buffer);
     head.set(PROJECT_MAGIC, 0);
     hv.setUint32(4, PROJECT_VERSION, true);
-    hv.setUint32(8, DOC_W, true);
-    hv.setUint32(12, DOC_H, true);
+    hv.setUint32(8, DW, true);
+    hv.setUint32(12, DH, true);
     const activeIdx = Math.max(0, state.layers.findIndex((l) => l.id === state.activeId));
     hv.setUint32(16, activeIdx, true);
     hv.setUint32(20, state.layers.length, true);
@@ -1098,7 +1118,9 @@
     }
     const w = dv.getUint32(8, true);
     const h = dv.getUint32(12, true);
-    if (w !== DOC_W || h !== DOC_H) throw new Error('taille non prise en charge (' + w + '×' + h + ')');
+    if (w < 64 || h < 64 || w > 8192 || h > 8192) {
+      throw new Error('taille non prise en charge (' + w + '×' + h + ')');
+    }
     const active = dv.getUint32(16, true);
     const count = dv.getUint32(20, true);
     if (count < 1 || count > MAX_LAYERS) throw new Error('nombre de calques invalide (' + count + ')');
@@ -1129,15 +1151,15 @@
       } catch (_) {
         throw new Error('image du calque ' + (i + 1) + ' illisible');
       }
-      const layer = createLayer(name || 'Calque ' + (i + 1));
-      layer.ctx.drawImage(bitmap, 0, 0, DOC_W, DOC_H);
+      const layer = createLayer(name || 'Calque ' + (i + 1), w, h);
+      layer.ctx.drawImage(bitmap, 0, 0, w, h);
       if (bitmap.close) bitmap.close();
       layer.visible = visible;
       layer.opacity = Math.min(1, Math.max(0, Number.isFinite(opacity) ? opacity : 1));
       updateThumb(layer);
       layers.push(layer);
     }
-    return { layers, active: Math.min(active, layers.length - 1) };
+    return { layers, active: Math.min(active, layers.length - 1), w, h };
   }
 
   function downloadBytes(bytes, name) {
@@ -1153,7 +1175,8 @@
   }
 
   function suggestedName() {
-    return (project && project.name) || 'dessin.xpen';
+    const n = (project && project.name) || 'dessin.xpen';
+    return /\.xpen$/i.test(n) ? n : n + '.xpen';
   }
 
   async function saveProject(saveAs) {
@@ -1208,7 +1231,15 @@
         activeDocId = null;
         project = null;
       }
-      const doc = addDoc({ layers: parsed.layers, activeIdx: parsed.active, name, path: path || null, empty: false });
+      const doc = addDoc({
+        layers: parsed.layers,
+        activeIdx: parsed.active,
+        name,
+        path: path || null,
+        empty: false,
+        w: parsed.w,
+        h: parsed.h,
+      });
       showEditor();
       activateDoc(doc);
       fitPaper();
@@ -1220,11 +1251,138 @@
     }
   }
 
-  function newDocument() {
-    const doc = addDoc({ layers: [makeBlankLayer()], activeIdx: 0, name: null, path: null, empty: true });
+  function newDocument(name, w, h) {
+    const nw = Math.max(64, Math.min(8192, Math.round(w || DEFAULT_W)));
+    const nh = Math.max(64, Math.min(8192, Math.round(h || DEFAULT_H)));
+    setDocSize(nw, nh);
+    const layer = makeBlankLayer();
+    const doc = addDoc({
+      layers: [layer],
+      activeIdx: 0,
+      name: name || null,
+      path: null,
+      empty: true,
+      w: nw,
+      h: nh,
+    });
     showEditor();
     activateDoc(doc);
     fitPaper();
+  }
+
+  // ---------- Nouveau document : formats proposés ----------
+  const DOC_PRESETS = [
+    { name: 'Toile', w: 1920, h: 1200 },
+    { name: 'Écran HD', w: 1920, h: 1080 },
+    { name: 'Carré', w: 1600, h: 1600 },
+    { name: 'A4 paysage', w: 1754, h: 1240 },
+    { name: 'A4 portrait', w: 1240, h: 1754 },
+    { name: 'Bande dessinée', w: 1600, h: 2400 },
+    { name: 'Affiche', w: 1200, h: 1800 },
+    { name: 'Bannière web', w: 1600, h: 600 },
+  ];
+  let newDocPreset = 0;
+
+  function openNewDocDialog() {
+    if (state.drawing) return;
+    if (!$('#textModal').hidden) closeTextDialog();
+    $('#newDocName').value = 'Sans titre';
+    $('#newDocHint').textContent = 'Taille en pixels (64 à 8192).';
+    $('#newDocHint').classList.remove('bad');
+    selectNewDocPreset(0);
+    $('#newDocModal').hidden = false;
+    setTimeout(() => {
+      const el = $('#newDocName');
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    }, 30);
+  }
+
+  function closeNewDocDialog() {
+    $('#newDocModal').hidden = true;
+  }
+
+  function selectNewDocPreset(i) {
+    newDocPreset = i;
+    const p = DOC_PRESETS[i];
+    if (p) {
+      $('#newDocW').value = p.w;
+      $('#newDocH').value = p.h;
+    }
+    renderNewDocPresets();
+    updateOrientButtons();
+  }
+
+  function renderNewDocPresets() {
+    const box = $('#newDocPresets');
+    if (!box) return;
+    box.innerHTML = '';
+    DOC_PRESETS.forEach((p, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'newdoc-preset' + (i === newDocPreset ? ' active' : '');
+      const icon = document.createElement('span');
+      icon.className = 'newdoc-preset-icon';
+      const shape = document.createElement('span');
+      shape.className = 'newdoc-preset-shape';
+      const r = p.w / p.h;
+      if (r >= 1) {
+        shape.style.width = '52px';
+        shape.style.height = Math.max(16, Math.round(52 / r)) + 'px';
+      } else {
+        shape.style.height = '46px';
+        shape.style.width = Math.max(16, Math.round(46 * r)) + 'px';
+      }
+      icon.appendChild(shape);
+      const name = document.createElement('span');
+      name.className = 'newdoc-preset-name';
+      name.textContent = p.name;
+      const size = document.createElement('span');
+      size.className = 'newdoc-preset-size';
+      size.textContent = p.w + ' × ' + p.h + ' px';
+      btn.append(icon, name, size);
+      btn.addEventListener('click', () => selectNewDocPreset(i));
+      box.appendChild(btn);
+    });
+  }
+
+  function newDocDims() {
+    const w = Math.round(Number($('#newDocW').value));
+    const h = Math.round(Number($('#newDocH').value));
+    return { w: Number.isFinite(w) ? w : 0, h: Number.isFinite(h) ? h : 0 };
+  }
+
+  function updateOrientButtons() {
+    const d = newDocDims();
+    $('#newDocLand').classList.toggle('active', d.w >= d.h);
+    $('#newDocPort').classList.toggle('active', d.h > d.w);
+  }
+
+  function setNewDocOrientation(landscape) {
+    const d = newDocDims();
+    if (!d.w || !d.h) return;
+    const a = Math.max(d.w, d.h);
+    const b = Math.min(d.w, d.h);
+    $('#newDocW').value = landscape ? a : b;
+    $('#newDocH').value = landscape ? b : a;
+    newDocPreset = -1;
+    renderNewDocPresets();
+    updateOrientButtons();
+  }
+
+  function createDocFromDialog() {
+    const d = newDocDims();
+    const hint = $('#newDocHint');
+    if (d.w < 64 || d.h < 64 || d.w > 8192 || d.h > 8192) {
+      hint.textContent = 'Largeur et hauteur : entre 64 et 8192 pixels.';
+      hint.classList.add('bad');
+      return;
+    }
+    const name = $('#newDocName').value.trim() || 'Sans titre';
+    closeNewDocDialog();
+    newDocument(name, d.w, d.h);
   }
 
   function openDialog() {
@@ -1280,7 +1438,7 @@
     try {
       const c = document.createElement('canvas');
       c.width = 384;
-      c.height = 240;
+      c.height = Math.max(96, Math.min(384, Math.round(384 * (DH / DW))));
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, c.width, c.height);
@@ -1491,11 +1649,13 @@
     return layer;
   }
 
-  function addDoc({ layers, activeIdx, name, path, empty }) {
+  function addDoc({ layers, activeIdx, name, path, empty, w, h }) {
     const idx = Math.max(0, Math.min(activeIdx || 0, layers.length - 1));
     const doc = {
       id: ++docUid,
       empty: !!empty,
+      w: w || DEFAULT_W,
+      h: h || DEFAULT_H,
       project: { path: path || null, name: name || null, modified: false },
       layers,
       activeId: layers[idx].id,
@@ -1523,6 +1683,8 @@
     if (prev && prev.id !== doc.id) stashActive();
     activeDocId = doc.id;
     project = doc.project;
+    setDocSize(doc.w, doc.h);
+    fitPaper();
     state.layers = doc.layers;
     state.activeId = doc.activeId;
     history = doc.history;
@@ -1591,7 +1753,7 @@
     add.className = 'tab-add';
     add.title = 'Nouvel onglet (Ctrl+N)';
     add.textContent = '+';
-    add.addEventListener('click', () => newDocument());
+    add.addEventListener('click', () => openNewDocDialog());
     bar.appendChild(add);
   }
 
@@ -1733,10 +1895,10 @@
     layer.ctx.font = '600 ' + size + 'px system-ui, "Segoe UI", Roboto, sans-serif';
     layer.ctx.textAlign = 'center';
     layer.ctx.textBaseline = 'middle';
-    layer.ctx.fillText(txt, DOC_W / 2, DOC_H / 2, DOC_W * 0.9);
+    layer.ctx.fillText(txt, DW / 2, DH / 2, DW * 0.9);
     layer.ctx.restore();
     updateThumb(layer);
-    pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DOC_W, DOC_H) });
+    pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DW, DH) });
     render();
     toast('Texte ajouté');
   }
@@ -1764,7 +1926,7 @@
       {
         label: 'Fichier',
         items: () => [
-          { label: 'Nouveau projet', shortcut: 'Ctrl+N', run: () => newDocument() },
+          { label: 'Nouveau projet', shortcut: 'Ctrl+N', run: () => openNewDocDialog() },
           { label: 'Ouvrir…', shortcut: 'Ctrl+O', run: () => openDialog() },
           { sep: true },
           { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => saveProject(false) },
@@ -1822,7 +1984,7 @@
       {
         label: 'Fenêtre',
         items: () => [
-          { label: 'Nouvel onglet', shortcut: 'Ctrl+N', run: () => newDocument() },
+          { label: 'Nouvel onglet', shortcut: 'Ctrl+N', run: () => openNewDocDialog() },
           { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId), enabled: () => !!activeDocId },
           { sep: true },
           ...activeItems,
@@ -1979,6 +2141,14 @@
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
 
+    if (!$('#newDocModal').hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeNewDocDialog();
+      }
+      return;
+    }
+
     if (e.key === 'Escape') {
       if (!$('#textModal').hidden) {
         closeTextDialog();
@@ -2007,7 +2177,7 @@
     }
     if (mod && key === 'n') {
       e.preventDefault();
-      newDocument();
+      openNewDocDialog();
       return;
     }
     if (mod && key === 'o') {
@@ -2188,7 +2358,39 @@
     $('#saveBtn').addEventListener('click', () => saveProject(false));
     $('#openBtn').addEventListener('click', openDialog);
     $('#zoomBtn').addEventListener('click', resetView);
-    $('#newBtn').addEventListener('click', newDocument);
+    $('#newBtn').addEventListener('click', openNewDocDialog);
+
+    // Fenêtre Nouveau document
+    $('#newDocCreate').addEventListener('click', createDocFromDialog);
+    $('#newDocCancel').addEventListener('click', closeNewDocDialog);
+    $('#newDocX').addEventListener('click', closeNewDocDialog);
+    $('#newDocLand').addEventListener('click', () => setNewDocOrientation(true));
+    $('#newDocPort').addEventListener('click', () => setNewDocOrientation(false));
+    for (const id of ['newDocW', 'newDocH']) {
+      const el = $('#' + id);
+      el.addEventListener('input', () => {
+        newDocPreset = -1;
+        $('#newDocHint').textContent = 'Taille en pixels (64 à 8192).';
+        $('#newDocHint').classList.remove('bad');
+        renderNewDocPresets();
+        updateOrientButtons();
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          createDocFromDialog();
+        }
+      });
+    }
+    $('#newDocName').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createDocFromDialog();
+      }
+    });
+    $('#newDocModal').addEventListener('mousedown', (e) => {
+      if (e.target === $('#newDocModal')) closeNewDocDialog();
+    });
     $('#openHomeBtn').addEventListener('click', openDialog);
 
     // Fenêtre texte
