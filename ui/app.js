@@ -947,7 +947,12 @@
   const PROJECT_MAGIC = [0x58, 0x50, 0x45, 0x4e]; // "XPEN"
   const PROJECT_VERSION = 1;
   const RECENT_FILES_KEY = 'xpen-studio-recents-v1';
-  const project = { path: null, name: null, modified: false };
+  let project = null; // raccourci vers le projet de l'onglet actif : { path, name, modified }
+  let docs = []; // toiles ouvertes (onglets)
+  let activeDocId = null;
+  let docUid = 0;
+  let homeQueue = null;
+  let openMenu = null;
   let recentFiles = [];
   let pendingAction = null;
   let pendingUpdate = null;
@@ -965,7 +970,7 @@
 
   function updateTitle() {
     const homeOpen = !$('#home').hidden;
-    if (homeOpen) {
+    if (homeOpen || !project) {
       document.title = 'XPen Studio';
       return;
     }
@@ -974,9 +979,10 @@
   }
 
   function setModified(m) {
-    if (project.modified === m) return;
+    if (!project || project.modified === m) return;
     project.modified = m;
     updateTitle();
+    renderTabs();
   }
 
   function toast(msg) {
@@ -1119,19 +1125,6 @@
     return { layers, active: Math.min(active, layers.length - 1) };
   }
 
-  function applyProject(parsed) {
-    state.layers = parsed.layers;
-    state.activeId = parsed.layers[parsed.active].id;
-    history = [];
-    hIndex = -1;
-    stroke = null;
-    state.drawing = false;
-    state.eraseMode = false;
-    refreshLayers();
-    updateHistoryButtons();
-    render();
-  }
-
   function downloadBytes(bytes, name) {
     const blob = new Blob([bytes], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
@@ -1145,11 +1138,11 @@
   }
 
   function suggestedName() {
-    return project.name || 'dessin.xpen';
+    return (project && project.name) || 'dessin.xpen';
   }
 
   async function saveProject(saveAs) {
-    if (state.drawing) return false;
+    if (!project || state.drawing) return false;
     try {
       const bytes = await serializeProject();
       const invoke = tauriInvoke();
@@ -1163,6 +1156,7 @@
         project.path = path;
         project.name = baseName(path);
         project.modified = false;
+        markDocSaved();
         touchRecentFile(path, project.name, makeThumbnail());
         updateTitle();
         toast('Toile enregistrée : ' + project.name);
@@ -1172,6 +1166,7 @@
       downloadBytes(bytes, name);
       project.name = name;
       project.modified = false;
+      markDocSaved();
       touchRecentFile(null, name, makeThumbnail());
       updateTitle();
       toast('Toile enregistrée : ' + name);
@@ -1182,40 +1177,39 @@
     }
   }
 
+  function markDocSaved() {
+    const d = cur();
+    if (d) d.empty = false;
+    renderTabs();
+  }
+
   async function loadBytes(buffer, path, fallbackName) {
     try {
       const parsed = await parseProject(buffer);
-      applyProject(parsed);
-      project.path = path || null;
-      project.name = path ? baseName(path) : fallbackName || 'dessin.xpen';
-      project.modified = false;
-      touchRecentFile(path || null, project.name, makeThumbnail());
+      const name = path ? baseName(path) : fallbackName || 'dessin.xpen';
+      // Réutilise l'onglet vierge « Sans titre » s'il est seul et non modifié.
+      if (cur() && cur().empty && !cur().project.modified && docs.length === 1) {
+        docs = [];
+        activeDocId = null;
+        project = null;
+      }
+      const doc = addDoc({ layers: parsed.layers, activeIdx: parsed.active, name, path: path || null, empty: false });
       showEditor();
+      activateDoc(doc);
+      fitPaper();
       resetView();
-      toast('Toile ouverte : ' + project.name);
+      touchRecentFile(path || null, name, makeThumbnail());
+      toast('Toile ouverte : ' + name);
     } catch (err) {
       toast('Ouverture impossible : ' + (err && err.message ? err.message : err));
     }
   }
 
   function newDocument() {
-    const first = createLayer('Calque 1');
-    updateThumb(first);
-    state.layers = [first];
-    state.activeId = first.id;
-    history = [];
-    hIndex = -1;
-    stroke = null;
-    state.drawing = false;
-    state.eraseMode = false;
-    project.path = null;
-    project.name = null;
-    project.modified = false;
-    refreshLayers();
-    updateHistoryButtons();
-    render();
+    const doc = addDoc({ layers: [makeBlankLayer()], activeIdx: 0, name: null, path: null, empty: true });
     showEditor();
-    resetView();
+    activateDoc(doc);
+    fitPaper();
   }
 
   function openDialog() {
@@ -1316,14 +1310,12 @@
       toast('Ouvre cette toile depuis l’application installée.');
       return;
     }
-    guard(() => {
-      invoke('read_project', { path: entry.path })
-        .then((res) => loadBytes(base64ToBytes(res.data), res.path || entry.path))
-        .catch((err) => {
-          toast('Ouverture impossible : ' + err);
-          removeRecentFile(entry.path);
-        });
-    });
+    invoke('read_project', { path: entry.path })
+      .then((res) => loadBytes(base64ToBytes(res.data), res.path || entry.path))
+      .catch((err) => {
+        toast('Ouverture impossible : ' + err);
+        removeRecentFile(entry.path);
+      });
   }
 
   function timeAgo(ts) {
@@ -1425,7 +1417,7 @@
 
   function guard(action) {
     if (state.drawing) return;
-    if (project.modified) {
+    if (project && project.modified) {
       pendingAction = action;
       pendingUpdate = null;
       showConfirm(
@@ -1467,7 +1459,418 @@
   }
 
   function cancelPending() {
+    homeQueue = null;
     closeConfirm();
+  }
+
+  /* ============================================================
+     Onglets : plusieurs toiles ouvertes en même temps
+     ============================================================ */
+  function cur() {
+    return docs.find((d) => d.id === activeDocId) || null;
+  }
+
+  function makeBlankLayer() {
+    const layer = createLayer('Calque 1');
+    updateThumb(layer);
+    return layer;
+  }
+
+  function addDoc({ layers, activeIdx, name, path, empty }) {
+    const idx = Math.max(0, Math.min(activeIdx || 0, layers.length - 1));
+    const doc = {
+      id: ++docUid,
+      empty: !!empty,
+      project: { path: path || null, name: name || null, modified: false },
+      layers,
+      activeId: layers[idx].id,
+      history: [],
+      hIndex: -1,
+      view: { zoom: 1, panX: 0, panY: 0 },
+    };
+    docs.push(doc);
+    return doc;
+  }
+
+  function stashActive() {
+    const d = cur();
+    if (!d) return;
+    d.layers = state.layers;
+    d.activeId = state.activeId;
+    d.history = history;
+    d.hIndex = hIndex;
+    d.view = { zoom: viewState.zoom, panX: viewState.panX, panY: viewState.panY };
+  }
+
+  function activateDoc(doc) {
+    if (!doc) return;
+    const prev = cur();
+    if (prev && prev.id !== doc.id) stashActive();
+    activeDocId = doc.id;
+    project = doc.project;
+    state.layers = doc.layers;
+    state.activeId = doc.activeId;
+    history = doc.history;
+    hIndex = doc.hIndex;
+    stroke = null;
+    state.drawing = false;
+    state.eraseMode = false;
+    viewState.zoom = doc.view.zoom;
+    viewState.panX = doc.view.panX;
+    viewState.panY = doc.view.panY;
+    ensureActive();
+    refreshLayers();
+    updateHistoryButtons();
+    render();
+    clampPan();
+    applyView();
+    updateRingSize();
+    updateTitle();
+    renderTabs();
+  }
+
+  function switchDoc(id) {
+    if (id === activeDocId || state.drawing) return;
+    const doc = docs.find((d) => d.id === id);
+    if (doc) activateDoc(doc);
+  }
+
+  function cycleTab(dir) {
+    if (docs.length < 2 || state.drawing) return;
+    const i = docs.findIndex((d) => d.id === activeDocId);
+    const next = docs[(i + dir + docs.length) % docs.length];
+    activateDoc(next);
+  }
+
+  function docName(doc) {
+    return (doc.project.name || 'Sans titre').replace(/\.xpen$/i, '');
+  }
+
+  function renderTabs() {
+    const bar = $('#tabsBar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    for (const doc of docs) {
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (doc.id === activeDocId ? ' active' : '') + (doc.project.modified ? ' modified' : '');
+      tab.title = doc.project.path || doc.project.name || 'Sans titre';
+      const label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'tab-label';
+      label.textContent = (doc.project.modified ? '• ' : '') + docName(doc);
+      label.addEventListener('click', () => switchDoc(doc.id));
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'tab-close';
+      close.title = 'Fermer l’onglet (Ctrl+W)';
+      close.textContent = '×';
+      close.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTab(doc.id);
+      });
+      tab.append(label, close);
+      bar.appendChild(tab);
+    }
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tab-add';
+    add.title = 'Nouvel onglet (Ctrl+N)';
+    add.textContent = '+';
+    add.addEventListener('click', () => newDocument());
+    bar.appendChild(add);
+  }
+
+  function closeTab(id) {
+    if (state.drawing || !id) return;
+    const idx = docs.findIndex((d) => d.id === id);
+    if (idx < 0) return;
+    const doc = docs[idx];
+    const doClose = () => {
+      const i = docs.findIndex((d) => d.id === id);
+      if (i < 0) return;
+      docs.splice(i, 1);
+      if (!docs.length) {
+        goHomeNow();
+        return;
+      }
+      if (activeDocId === id) {
+        activeDocId = null;
+        project = null;
+        activateDoc(docs[Math.min(i, docs.length - 1)]);
+      } else {
+        renderTabs();
+      }
+    };
+    if (doc.project.modified) {
+      if (activeDocId !== id) activateDoc(doc);
+      pendingAction = doClose;
+      pendingUpdate = null;
+      homeQueue = null;
+      showConfirm(
+        'leave',
+        'Modifications non enregistrées',
+        'La toile « ' + docName(doc) + ' » contient des modifications non enregistrées.',
+        'Enregistrer',
+        'Ne pas enregistrer'
+      );
+      return;
+    }
+    doClose();
+  }
+
+  function goHomeNow() {
+    docs = [];
+    activeDocId = null;
+    project = null;
+    homeQueue = null;
+    state.layers = [];
+    history = [];
+    hIndex = -1;
+    stroke = null;
+    state.drawing = false;
+    renderTabs();
+    showHome();
+  }
+
+  function requestHome() {
+    if (state.drawing) return;
+    const modified = docs.filter((d) => d.project.modified);
+    if (!modified.length) {
+      goHomeNow();
+      return;
+    }
+    homeQueue = { docs: modified, index: 0 };
+    askNextHome();
+  }
+
+  function askNextHome() {
+    if (!homeQueue) return;
+    if (homeQueue.index >= homeQueue.docs.length) {
+      homeQueue = null;
+      goHomeNow();
+      return;
+    }
+    const doc = homeQueue.docs[homeQueue.index];
+    if (activeDocId !== doc.id) activateDoc(doc);
+    pendingAction = () => {
+      if (!homeQueue) return;
+      homeQueue.index++;
+      askNextHome();
+    };
+    pendingUpdate = null;
+    showConfirm(
+      'leave',
+      'Modifications non enregistrées',
+      'La toile « ' + docName(doc) + ' » contient des modifications non enregistrées.',
+      'Enregistrer',
+      'Ne pas enregistrer'
+    );
+  }
+
+  /* ============================================================
+     Actions de menu
+     ============================================================ */
+  function toggleActiveLayerVisibility() {
+    const layer = activeLayer();
+    if (!layer || state.drawing) return;
+    layer.visible = !layer.visible;
+    setModified(true);
+    refreshLayers();
+    render();
+  }
+
+  function togglePanel() {
+    $('#app').classList.toggle('hide-panel');
+    fitPaper();
+  }
+
+  function quitApp() {
+    const invoke = tauriInvoke();
+    if (invoke) invoke('quit_app').catch(() => window.close());
+    else window.close();
+  }
+
+  function openTextDialog() {
+    if (state.drawing || !activeLayer()) return;
+    $('#textInput').value = '';
+    $('#textModal').hidden = false;
+    setTimeout(() => $('#textInput').focus(), 30);
+  }
+
+  function closeTextDialog() {
+    $('#textModal').hidden = true;
+  }
+
+  function addTextFromDialog() {
+    const txt = $('#textInput').value.trim();
+    closeTextDialog();
+    if (!txt) return;
+    const layer = activeLayer();
+    if (!layer) return;
+    if (!layer.visible) {
+      layer.visible = true;
+      refreshLayers();
+    }
+    const size = Math.max(28, Math.round(state.size * 3.2));
+    layer.ctx.save();
+    layer.ctx.globalAlpha = state.opacity;
+    layer.ctx.fillStyle = state.color;
+    layer.ctx.font = '600 ' + size + 'px system-ui, "Segoe UI", Roboto, sans-serif';
+    layer.ctx.textAlign = 'center';
+    layer.ctx.textBaseline = 'middle';
+    layer.ctx.fillText(txt, DOC_W / 2, DOC_H / 2, DOC_W * 0.9);
+    layer.ctx.restore();
+    updateThumb(layer);
+    pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DOC_W, DOC_H) });
+    render();
+    toast('Texte ajouté');
+  }
+
+  /* ============================================================
+     Barre de menus
+     ============================================================ */
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function closeMenu() {
+    if (openMenu === null) return;
+    openMenu = null;
+    renderMenubar();
+  }
+
+  function menuItems() {
+    const activeItems = docs.map((d) => ({
+      label: docName(d),
+      check: () => d.id === activeDocId,
+      run: () => switchDoc(d.id),
+    }));
+    return [
+      {
+        label: 'Fichier',
+        items: () => [
+          { label: 'Nouveau projet', shortcut: 'Ctrl+N', run: () => newDocument() },
+          { label: 'Ouvrir…', shortcut: 'Ctrl+O', run: () => openDialog() },
+          { sep: true },
+          { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => saveProject(false) },
+          { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', run: () => saveProject(true) },
+          { label: 'Exporter en PNG', shortcut: 'Ctrl+E', run: () => exportPNG() },
+          { sep: true },
+          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId) },
+          { label: 'Accueil', run: () => requestHome(), enabled: () => !!docs.length },
+          { sep: true },
+          { label: 'Quitter', run: () => quitApp() },
+        ],
+      },
+      {
+        label: 'Édition',
+        items: () => [
+          { label: 'Annuler', shortcut: 'Ctrl+Z', run: undo, enabled: () => hIndex >= 0 },
+          { label: 'Rétablir', shortcut: 'Ctrl+Maj+Z', run: redo, enabled: () => hIndex < history.length - 1 },
+          { sep: true },
+          { label: 'Effacer le calque', shortcut: 'Suppr', run: clearActiveLayer },
+        ],
+      },
+      {
+        label: 'Objet',
+        items: () => [
+          { label: 'Nouveau calque', run: addLayer, enabled: () => state.layers.length < MAX_LAYERS },
+          { label: 'Supprimer le calque', run: deleteActiveLayer, enabled: () => state.layers.length > 1 },
+          { label: 'Afficher / masquer le calque', run: toggleActiveLayerVisibility },
+        ],
+      },
+      {
+        label: 'Texte',
+        items: () => [
+          { label: 'Ajouter un texte…', run: openTextDialog },
+        ],
+      },
+      {
+        label: 'Sélection',
+        items: () => [
+          { label: 'Aucune sélection', enabled: () => false },
+          { sep: true },
+          { label: 'Tout sélectionner (bientôt)', enabled: () => false },
+        ],
+      },
+      {
+        label: 'Affichage',
+        items: () => [
+          { label: 'Zoom avant', shortcut: 'Ctrl +', run: () => zoomCenter(1.25) },
+          { label: 'Zoom arrière', shortcut: 'Ctrl -', run: () => zoomCenter(1 / 1.25) },
+          { label: 'Taille réelle (100 %)', shortcut: 'Ctrl+0', run: resetView },
+          { sep: true },
+          { label: 'Panneau des réglages', check: () => !$('#app').classList.contains('hide-panel'), run: togglePanel },
+          { label: 'Plein écran', shortcut: 'F11', run: toggleFullscreen },
+        ],
+      },
+      {
+        label: 'Fenêtre',
+        items: () => [
+          { label: 'Nouvel onglet', shortcut: 'Ctrl+N', run: () => newDocument() },
+          { label: 'Fermer l’onglet', shortcut: 'Ctrl+W', run: () => closeTab(activeDocId), enabled: () => !!activeDocId },
+          { sep: true },
+          ...activeItems,
+        ],
+      },
+    ];
+  }
+
+  function renderMenubar() {
+    const bar = $('#menubar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    menuItems().forEach((menu, i) => {
+      const root = document.createElement('div');
+      root.className = 'menu-root';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'menu-btn' + (openMenu === i ? ' open' : '');
+      btn.textContent = menu.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openMenu = openMenu === i ? null : i;
+        renderMenubar();
+      });
+      btn.addEventListener('mouseenter', () => {
+        if (openMenu !== null && openMenu !== i) {
+          openMenu = i;
+          renderMenubar();
+        }
+      });
+      root.appendChild(btn);
+      if (openMenu === i) {
+        const dd = document.createElement('div');
+        dd.className = 'menu-drop';
+        dd.addEventListener('click', (e) => e.stopPropagation());
+        for (const it of menu.items()) {
+          if (it.sep) {
+            const s = document.createElement('div');
+            s.className = 'menu-sep';
+            dd.appendChild(s);
+            continue;
+          }
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'menu-item';
+          b.disabled = it.enabled ? !it.enabled() : false;
+          const check = it.check ? it.check() : false;
+          b.innerHTML =
+            '<span class="menu-check">' + (check ? '✓' : '') + '</span>' +
+            '<span class="menu-text">' + escapeHtml(it.label) + '</span>' +
+            (it.shortcut ? '<span class="menu-short">' + escapeHtml(it.shortcut) + '</span>' : '');
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMenu = null;
+            renderMenubar();
+            if (it.run) it.run();
+          });
+          dd.appendChild(b);
+        }
+        root.appendChild(dd);
+      }
+      bar.appendChild(root);
+    });
   }
 
   function runPending() {
@@ -1561,12 +1964,47 @@
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
 
-    if (e.key === 'Escape' && !$('#confirmModal').hidden) {
-      cancelPending();
-      return;
+    if (e.key === 'Escape') {
+      if (!$('#textModal').hidden) {
+        closeTextDialog();
+        return;
+      }
+      if (openMenu !== null) {
+        closeMenu();
+        return;
+      }
+      if (!$('#confirmModal').hidden) {
+        cancelPending();
+        return;
+      }
     }
     if (!$('#home').hidden) return;
 
+    if (e.key === 'F11') {
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (mod && e.key === 'Tab') {
+      e.preventDefault();
+      cycleTab(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (mod && key === 'n') {
+      e.preventDefault();
+      newDocument();
+      return;
+    }
+    if (mod && key === 'o') {
+      e.preventDefault();
+      openDialog();
+      return;
+    }
+    if (mod && key === 'w') {
+      e.preventDefault();
+      closeTab(activeDocId);
+      return;
+    }
     if (mod && key === 'z') {
       e.preventDefault();
       if (e.shiftKey) redo();
@@ -1611,6 +2049,11 @@
         spaceDown = true;
         document.body.classList.add('space-pan');
       }
+      return;
+    }
+
+    if (e.key === 'Delete') {
+      clearActiveLayer();
       return;
     }
 
@@ -1712,12 +2155,25 @@
     view.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // Toile : accueil, enregistrer, ouvrir, zoom
-    $('#homeBtn').addEventListener('click', () => guard(showHome));
+    $('#homeBtn').addEventListener('click', requestHome);
     $('#saveBtn').addEventListener('click', () => saveProject(false));
-    $('#openBtn').addEventListener('click', () => guard(openDialog));
+    $('#openBtn').addEventListener('click', openDialog);
     $('#zoomBtn').addEventListener('click', resetView);
-    $('#newBtn').addEventListener('click', () => guard(newDocument));
-    $('#openHomeBtn').addEventListener('click', () => guard(openDialog));
+    $('#newBtn').addEventListener('click', newDocument);
+    $('#openHomeBtn').addEventListener('click', openDialog);
+
+    // Fenêtre texte
+    $('#textAdd').addEventListener('click', addTextFromDialog);
+    $('#textCancel').addEventListener('click', closeTextDialog);
+    $('#textInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addTextFromDialog();
+      } else if (e.key === 'Escape') {
+        closeTextDialog();
+      }
+    });
+    document.addEventListener('click', () => closeMenu());
     $('#confirmSave').addEventListener('click', () => {
       const wasUpdate = modalMode === 'update';
       const upd = pendingUpdate;
@@ -1782,7 +2238,7 @@
 
     if (!tauriInvoke()) {
       window.addEventListener('beforeunload', (e) => {
-        if (project.modified) {
+        if (docs.some((d) => d.project.modified)) {
           e.preventDefault();
           e.returnValue = '';
         }
@@ -1796,18 +2252,13 @@
   function init() {
     loadSettings();
 
-    const first = createLayer('Calque 1');
-    updateThumb(first);
-    state.layers.push(first);
-    state.activeId = first.id;
-
     const sw = $('#swatches');
     for (const c of PALETTE) sw.appendChild(makeSwatch(c));
     renderRecent();
 
     syncControls();
-    refreshLayers();
     bindUI();
+    renderMenubar();
     loadRecentFiles();
     renderHomeRecent();
 

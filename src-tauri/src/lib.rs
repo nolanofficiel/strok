@@ -333,6 +333,12 @@ fn reset_zoom(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Ferme l'application (menu Fichier > Quitter).
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 /* ============================================================
    Position et taille de la fenêtre (gardées entre deux lancements)
    ============================================================ */
@@ -431,7 +437,8 @@ pub fn run() {
             pick_open_project,
             read_project,
             save_project,
-            reset_zoom
+            reset_zoom,
+            quit_app
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au lancement de XPen Studio");

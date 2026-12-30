@@ -63,6 +63,8 @@
   </section>
 
   <div class="app" id="app" hidden>
+    <header class="menubar" id="menubar" aria-label="Menu"></header>
+    <div class="tabs" id="tabsBar" role="tablist"></div>
     <header class="topbar">
       <div class="brand">
         <span class="brand-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
@@ -181,6 +183,19 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
         <button class="btn primary" id="confirmSave">Enregistrer</button>
         <button class="btn" id="confirmDiscard">Ne pas enregistrer</button>
         <button class="btn" id="confirmCancel">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fenêtre texte -->
+  <div class="modal-backdrop" id="textModal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="textTitle">
+      <h2 id="textTitle">Ajouter un texte</h2>
+      <p>Le texte est ajouté au centre de la toile, sur le calque actif, avec la couleur choisie.</p>
+      <input type="text" id="textInput" class="text-input" placeholder="Votre texte" maxlength="80" spellcheck="false" autocomplete="off">
+      <div class="modal-actions">
+        <button class="btn primary" id="textAdd">Ajouter</button>
+        <button class="btn" id="textCancel">Annuler</button>
       </div>
     </div>
   </div>

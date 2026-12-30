@@ -1508,3 +1508,226 @@ input[type="range"]::-moz-range-thumb {
   color: #b5b5b5;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Barre de menus ---------- */
+.menubar {
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  background: #171717;
+  border-bottom: 1px solid #262626;
+  position: relative;
+  z-index: 40;
+}
+
+.menu-root {
+  position: relative;
+}
+
+.menu-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #d0d0d0;
+}
+
+.menu-btn:hover,
+.menu-btn.open {
+  background: #2e2e2e;
+  color: #fff;
+}
+
+.menu-drop {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  min-width: 260px;
+  background: #242424;
+  border: 1px solid #3a3a3a;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #e6e6e6;
+  text-align: left;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: #2f7ff0;
+  color: #fff;
+}
+
+.menu-item:hover:not(:disabled) .menu-short {
+  color: #eaf2ff;
+}
+
+.menu-item:disabled {
+  color: #6f6f6f;
+  cursor: default;
+}
+
+.menu-check {
+  width: 14px;
+  flex: none;
+  color: #6fa8ff;
+  font-size: 12px;
+}
+
+.menu-item:hover:not(:disabled) .menu-check {
+  color: #fff;
+}
+
+.menu-text {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.menu-short {
+  color: #8f8f8f;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.menu-sep {
+  height: 1px;
+  background: #383838;
+  margin: 5px 4px;
+}
+
+/* ---------- Onglets ---------- */
+.tabs {
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px;
+  background: #171717;
+  border-bottom: 1px solid #262626;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.tabs::-webkit-scrollbar {
+  height: 0;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 220px;
+  height: 28px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.tab:hover {
+  background: #242424;
+}
+
+.tab.active {
+  background: #2b2b2b;
+  box-shadow: inset 0 -2px 0 #3b93ff;
+}
+
+.tab-label {
+  height: 100%;
+  padding: 0 4px 0 11px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a8a8a8;
+}
+
+.tab.active .tab-label {
+  color: #fff;
+}
+
+.tab-close {
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #9a9a9a;
+  font-size: 15px;
+  line-height: 1;
+  flex: none;
+}
+
+.tab-close:hover {
+  background: #454545;
+  color: #fff;
+}
+
+.tab-add {
+  width: 28px;
+  height: 26px;
+  margin-left: 4px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #9a9a9a;
+  font-size: 18px;
+  line-height: 1;
+  flex: none;
+}
+
+.tab-add:hover {
+  background: #2e2e2e;
+  color: #fff;
+}
+
+/* ---------- Fenêtre texte ---------- */
+.text-input {
+  width: 100%;
+  height: 40px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: #1c1c1c;
+  border: 1px solid #3a3a3a;
+  color: #f2f2f2;
+  padding: 0 12px;
+  font: 600 14px system-ui, "Segoe UI", Roboto, sans-serif;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.text-input:focus {
+  border-color: var(--accent);
+}
+
+/* ---------- Panneau des réglages masqué (Affichage) ---------- */
+.app.hide-panel .panel {
+  display: none;
+}
+
+.app.hide-panel .workspace {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
