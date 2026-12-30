@@ -1,6 +1,6 @@
 [package]
 name = "xpen-studio"
-version = "1.0.10"
+version = "1.0.11"
 description = "Application de dessin pour tablette XP-Pen"
 authors = ["nolanofficiel"]
 edition = "2021"

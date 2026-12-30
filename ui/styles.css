@@ -1481,3 +1481,30 @@ input[type="range"]::-moz-range-thumb {
 .layers-group {
   padding-bottom: 0;
 }
+
+/* ---------- Jauge de pression ---------- */
+.pressure-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.pressure-row .pressure-meter {
+  flex: 1;
+  height: 8px;
+  margin: 0;
+}
+
+.pressure-row .pressure-meter i {
+  transition: width 0.04s linear;
+}
+
+.pressure-val {
+  min-width: 40px;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #b5b5b5;
+  font-variant-numeric: tabular-nums;
+}

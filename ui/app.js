@@ -483,8 +483,7 @@
     updateCursor(e);
 
     if (e.pointerType === 'pen' && !state.drawing) {
-      const p = e.pressure > 0 ? Math.min(1, Math.max(0.02, e.pressure)) : 0;
-      if (p > 0) updatePressure(p);
+      updatePressure(e.pressure > 0 ? Math.min(1, Math.max(0.02, e.pressure)) : 0);
     }
 
     if (!state.drawing || e.pointerId !== activePointerId || !stroke) return;
@@ -500,11 +499,15 @@
     }
     if (!evs.length) evs = [e];
 
+    let lastP = 0;
     for (const ev of evs) {
       if (ev.tiltX !== undefined) stroke.tilt = ev.tiltX;
       const pt = pointFromEvent(ev);
+      lastP = pt.p;
       extendTo(pt.x, pt.y, pt.p, true);
     }
+    // Jauge de pression : suit la pression réelle pendant le tracé.
+    if (lastP > 0) updatePressure(lastP);
 
     requestRender();
   }
@@ -561,8 +564,11 @@
   }
 
   function updatePressure(p) {
+    const v = Math.max(0, Math.min(1, Number(p) || 0));
     const bar = $('#pressureBar');
-    if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+    if (bar) bar.style.width = Math.round(v * 100) + '%';
+    const val = $('#pressureVal');
+    if (val) val.textContent = Math.round(v * 100) + ' %';
   }
 
   /* ============================================================

@@ -141,7 +141,10 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
             <input type="checkbox" id="pressureToggle" checked>
             <i class="switch"></i>
           </label>
-          <div class="pressure-meter" title="Pression du stylet"><i id="pressureBar"></i></div>
+          <div class="pressure-row">
+            <div class="pressure-meter" title="Pression du stylet"><i id="pressureBar"></i></div>
+            <span class="pressure-val" id="pressureVal">0 %</span>
+          </div>
           <label class="toggle">
             <span>Rejet de la paume</span>
             <input type="checkbox" id="palmToggle" checked>
