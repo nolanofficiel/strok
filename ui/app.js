@@ -80,6 +80,7 @@
   let spaceDown = false;
   let panId = null;
   let panStart = null;
+  let lastPointer = null; // dernière position de la souris / du stylet (curseur main)
 
   /* ============================================================
      Outils couleur
@@ -446,6 +447,7 @@
         view.setPointerCapture(e.pointerId);
       } catch (_) { /* ignore */ }
       document.body.classList.add('panning');
+      showPanCursor();
       return;
     }
 
@@ -519,6 +521,7 @@
       panId = null;
       panStart = null;
       document.body.classList.remove('panning');
+      if (!spaceDown) hidePanCursor();
       try {
         view.releasePointerCapture(e.pointerId);
       } catch (_) { /* ignore */ }
@@ -554,6 +557,26 @@
     ring.style.display = 'block';
     ring.style.left = (e.clientX - rect.left) / viewState.zoom + 'px';
     ring.style.top = (e.clientY - rect.top) / viewState.zoom + 'px';
+  }
+
+  // Curseur « main » pour le déplacement (barre Espace) : main SVG nette.
+  // Le point chaud est le bout de l'index, en haut à gauche de l'icône.
+  function showPanCursor() {
+    const pc = $('#panCursor');
+    if (!pc || !lastPointer) return;
+    pc.style.transform = 'translate(' + Math.round(lastPointer.x - 9) + 'px,' + Math.round(lastPointer.y - 3) + 'px)';
+    pc.classList.add('show');
+  }
+
+  function hidePanCursor() {
+    const pc = $('#panCursor');
+    if (pc) pc.classList.remove('show');
+  }
+
+  function trackPanCursor(e) {
+    if (e.pointerType === 'touch') return;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    if (spaceDown || panStart) showPanCursor();
   }
 
   function updateRingSize() {
@@ -2200,6 +2223,7 @@
     if (e.code === 'Space') {
       spaceDown = false;
       document.body.classList.remove('space-pan');
+      if (!panStart) hidePanCursor();
     }
   }
 
@@ -2323,6 +2347,7 @@
       if (!spaceDown) {
         spaceDown = true;
         document.body.classList.add('space-pan');
+        showPanCursor();
       }
       return;
     }
@@ -2420,6 +2445,11 @@
     });
     view.addEventListener('pointerenter', (e) => updateCursor(e));
     view.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Curseur main du déplacement : suit la souris sur toute la zone de toile.
+    stage.addEventListener('pointermove', trackPanCursor);
+    stage.addEventListener('pointerleave', () => {
+      if (!panStart) hidePanCursor();
+    });
 
     // Toile : accueil, enregistrer, ouvrir, zoom
     $('#homeBtn').addEventListener('click', requestHome);
@@ -2532,6 +2562,7 @@
     window.addEventListener('blur', () => {
       spaceDown = false;
       document.body.classList.remove('space-pan');
+      hidePanCursor();
     });
     window.addEventListener('resize', fitPaper);
 
