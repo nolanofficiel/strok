@@ -99,6 +99,12 @@ struct XPenApp {
     live_pressure: f32,
 
     canvas_rect: Rect,
+    base_rect: Rect,
+    stage_rect: Rect,
+    zoom: f32,
+    pan: Vec2,
+    panning: bool,
+    last_pan_pos: Pos2,
     dirty: bool,
     layers_dirty: bool,
     layer_tex: HashMap<u64, egui::TextureHandle>,
@@ -157,6 +163,12 @@ impl XPenApp {
             last_contact: Instant::now() - Duration::from_secs(5),
             live_pressure: 0.0,
             canvas_rect: Rect::NOTHING,
+            base_rect: Rect::NOTHING,
+            stage_rect: Rect::NOTHING,
+            zoom: 1.0,
+            pan: Vec2::ZERO,
+            panning: false,
+            last_pan_pos: Pos2::ZERO,
             dirty: true,
             layers_dirty: true,
             layer_tex: HashMap::new(),
@@ -204,18 +216,58 @@ impl XPenApp {
         self.recent.truncate(8);
     }
 
-    fn compute_canvas_rect(&self, ctx: &egui::Context) -> Rect {
+    fn compute_canvas_rect(&mut self, ctx: &egui::Context) -> Rect {
         let screen = ctx.screen_rect();
         let left = screen.left() + LEFT_W;
         let right = (screen.right() - RIGHT_W).max(left + 100.0);
         let top = screen.top() + TOP_H;
-        let area = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, screen.bottom()));
+        let stage = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, screen.bottom()));
         let pad = 22.0;
-        let aw = (area.width() - pad * 2.0).max(80.0);
-        let ah = (area.height() - pad * 2.0).max(60.0);
+        let aw = (stage.width() - pad * 2.0).max(80.0);
+        let ah = (stage.height() - pad * 2.0).max(60.0);
         let scale = (aw / DOC_W as f32).min(ah / DOC_H as f32);
-        let size = Vec2::new(DOC_W as f32 * scale, DOC_H as f32 * scale);
-        Rect::from_center_size(area.center(), size)
+        let base = Rect::from_center_size(
+            stage.center(),
+            Vec2::new(DOC_W as f32 * scale, DOC_H as f32 * scale),
+        );
+        self.stage_rect = stage;
+        self.base_rect = base;
+        let rect = paper_rect_for(base, self.zoom, self.pan, stage);
+        self.pan = rect.center() - base.center();
+        rect
+    }
+
+    /// Zoom autour d'un point de l'écran (le point sous le curseur ne bouge pas).
+    fn apply_zoom(&mut self, factor: f32, anchor: Pos2) {
+        let new_zoom = (self.zoom * factor).clamp(0.2, 10.0);
+        if (new_zoom - self.zoom).abs() < 0.0005 {
+            return;
+        }
+        let old = self.canvas_rect;
+        if old.width() <= 1.0 {
+            self.zoom = new_zoom;
+            return;
+        }
+        let u = (anchor.x - old.left()) / old.width();
+        let v = (anchor.y - old.top()) / old.height();
+        let base = self.base_rect;
+        let size = base.size() * new_zoom;
+        let center = Pos2::new(
+            anchor.x - (u - 0.5) * size.x,
+            anchor.y - (v - 0.5) * size.y,
+        );
+        self.zoom = new_zoom;
+        self.pan = center - base.center();
+        self.canvas_rect = paper_rect_for(base, self.zoom, self.pan, self.stage_rect);
+        self.pan = self.canvas_rect.center() - base.center();
+    }
+
+    fn reset_view(&mut self) {
+        self.zoom = 1.0;
+        self.pan = Vec2::ZERO;
+        if self.stage_rect.width() > 1.0 {
+            self.canvas_rect = paper_rect_for(self.base_rect, self.zoom, self.pan, self.stage_rect);
+        }
     }
 
     fn to_doc(&self, pos: Pos2) -> (f32, f32) {
@@ -491,6 +543,24 @@ impl XPenApp {
             self.export_png();
         }
 
+        // Zoom clavier : Ctrl + = (ou +), Ctrl + -, Ctrl + 0
+        let zoom_in = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::Equals))
+            || ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, egui::Key::Equals)
+            });
+        let zoom_out = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::Minus));
+        let zoom_reset = ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::Num0));
+        let anchor = self.canvas_rect.center();
+        if zoom_in {
+            self.apply_zoom(1.2, anchor);
+        }
+        if zoom_out {
+            self.apply_zoom(1.0 / 1.2, anchor);
+        }
+        if zoom_reset {
+            self.reset_view();
+        }
+
         // Ne pas réagir aux lettres si un champ texte a le focus.
         let typing = ctx.memory(|m| m.focused().is_some());
         if typing {
@@ -528,7 +598,10 @@ impl XPenApp {
 
     fn handle_pointer(&mut self, ctx: &egui::Context) {
         let events = ctx.input(|i| i.events.clone());
+        let space = ctx.input(|i| i.key_down(egui::Key::Space));
+        let hover_pos = ctx.input(|i| i.pointer.hover_pos());
         let rect = self.canvas_rect;
+        let stage = self.stage_rect;
 
         for ev in events {
             match ev {
@@ -539,21 +612,52 @@ impl XPenApp {
                     ..
                 } => {
                     if pressed {
-                        if rect.contains(pos) && self.stroke.is_none() {
+                        if space && stage.contains(pos) {
+                            // Espace + glisser : on déplace la toile.
+                            self.panning = true;
+                            self.last_pan_pos = pos;
+                        } else if rect.contains(pos) && self.stroke.is_none() && !self.panning {
                             if self.tool == Tool::Picker {
                                 self.pick_color(pos);
                             } else {
                                 self.begin_stroke(pos);
                             }
                         }
+                    } else if self.panning {
+                        self.panning = false;
                     } else if self.stroke.is_some() {
                         self.extend_stroke(pos, true);
                         self.end_stroke(ctx);
                     }
                 }
                 egui::Event::PointerMoved(pos) => {
-                    if self.stroke.is_some() {
+                    if self.panning {
+                        self.pan += pos - self.last_pan_pos;
+                        self.last_pan_pos = pos;
+                        self.canvas_rect =
+                            paper_rect_for(self.base_rect, self.zoom, self.pan, self.stage_rect);
+                    } else if self.stroke.is_some() {
                         self.extend_stroke(pos, false);
+                    }
+                }
+                egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    modifiers,
+                } => {
+                    if modifiers.ctrl {
+                        if let Some(hpos) = hover_pos {
+                            if stage.contains(hpos) {
+                                let steps = match unit {
+                                    egui::MouseWheelUnit::Line => delta.y,
+                                    egui::MouseWheelUnit::Point => delta.y / 40.0,
+                                    egui::MouseWheelUnit::Page => delta.y * 10.0,
+                                };
+                                if steps != 0.0 {
+                                    self.apply_zoom((steps * 0.13).exp(), hpos);
+                                }
+                            }
+                        }
                     }
                 }
                 _ => {}
@@ -561,6 +665,9 @@ impl XPenApp {
         }
 
         // Sécurité : bouton relâché hors fenêtre.
+        if self.panning && !ctx.input(|i| i.pointer.primary_down()) {
+            self.panning = false;
+        }
         if self.stroke.is_some() && !ctx.input(|i| i.pointer.primary_down()) {
             if let Some(pos) = ctx.input(|i| i.pointer.latest_pos()) {
                 self.extend_stroke(pos, true);
@@ -589,6 +696,21 @@ impl XPenApp {
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("XPen Studio").strong().size(16.0).color(col_white()));
                     ui.label(egui::RichText::new("Dessin pour tablette").size(11.0).color(col_muted()));
+                    ui.add_space(8.0);
+                    let zoom_pct = (self.zoom * 100.0).round() as u32;
+                    let zoom_col = if (self.zoom - 1.0).abs() > 0.01 { col_white() } else { col_muted() };
+                    let zoom_btn = egui::Button::new(
+                        egui::RichText::new(format!("Zoom {} %", zoom_pct)).size(11.0).color(zoom_col),
+                    );
+                    if ui
+                        .add(zoom_btn)
+                        .on_hover_text(
+                            "Espace + glisser : déplacer la toile\nCtrl + molette ou Ctrl + / − : zoomer\nCtrl + 0 ou clic ici : réinitialiser",
+                        )
+                        .clicked()
+                    {
+                        self.reset_view();
+                    }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // Plein écran
@@ -907,9 +1029,16 @@ impl XPenApp {
                     painter.image(tex.id(), rect, uv, Color32::WHITE);
                 }
 
-                // Curseur rond à la taille du pinceau.
+                // Curseur rond à la taille du pinceau (masqué en mode déplacement).
                 let hover = ctx.input(|i| i.pointer.hover_pos());
-                if self.tool != Tool::Picker {
+                let space = ctx.input(|i| i.key_down(egui::Key::Space));
+                if space {
+                    ctx.set_cursor_icon(if self.panning {
+                        egui::CursorIcon::Grabbing
+                    } else {
+                        egui::CursorIcon::Grab
+                    });
+                } else if self.tool != Tool::Picker {
                     if let Some(pos) = hover {
                         if rect.contains(pos) {
                             let scale = rect.width() / DOC_W as f32;
@@ -946,6 +1075,25 @@ impl XPenApp {
             });
         ctx.request_repaint_after(Duration::from_millis(300));
     }
+}
+
+/// Rectangle affiché de la toile : base ajustée, puis zoom et déplacement,
+/// avec un limitement pour qu'elle reste toujours partiellement visible.
+fn paper_rect_for(base: Rect, zoom: f32, pan: Vec2, stage: Rect) -> Rect {
+    let size = base.size() * zoom;
+    let mut center = base.center() + pan;
+    let margin = 70.0;
+    let min_x = stage.left() + margin - size.x * 0.5;
+    let max_x = stage.right() - margin + size.x * 0.5;
+    let min_y = stage.top() + margin - size.y * 0.5;
+    let max_y = stage.bottom() - margin + size.y * 0.5;
+    if min_x <= max_x {
+        center.x = center.x.clamp(min_x, max_x);
+    }
+    if min_y <= max_y {
+        center.y = center.y.clamp(min_y, max_y);
+    }
+    Rect::from_center_size(center, size)
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) {
