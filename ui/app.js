@@ -12,10 +12,34 @@
   const MAX_LAYERS = 8;
   const STORAGE_KEY = 'xpen-studio-v1';
 
-  const PALETTE = [
-    '#111827', '#ffffff', '#ef4444', '#f97316', '#f59e0b', '#22c55e',
-    '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#78350f',
+  const DEFAULT_PALETTES = [
+    {
+      name: 'Par défaut',
+      colors: ['#111827', '#ffffff', '#ef4444', '#f97316', '#f59e0b', '#22c55e',
+        '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#78350f'],
+    },
+    {
+      name: 'Vives',
+      colors: ['#ff0000', '#ff7f00', '#ffd400', '#7bd400', '#00c853', '#00c2a8',
+        '#00b0ff', '#2f6bff', '#6a3dff', '#c026d3', '#ff2d87', '#8b1e1e'],
+    },
+    {
+      name: 'Pastel',
+      colors: ['#ffd6e0', '#ffe5c2', '#fff5b8', '#d9f7c4', '#c8f1e4', '#c9e8ff',
+        '#d6dcff', '#e6d4ff', '#f3d1f5', '#f5e1d3', '#e8e8e8', '#fafafa'],
+    },
+    {
+      name: 'Peaux et terres',
+      colors: ['#fde3d3', '#f5c9ac', '#e0a785', '#c68664', '#9c6444', '#73472f',
+        '#4d2e1f', '#d9b382', '#b88a55', '#8c6239', '#5c3d21', '#2e1f14'],
+    },
+    {
+      name: 'Gris',
+      colors: ['#000000', '#1a1a1a', '#333333', '#4d4d4d', '#666666', '#808080',
+        '#999999', '#b3b3b3', '#cccccc', '#e6e6e6', '#f2f2f2', '#ffffff'],
+    },
   ];
+  const WHEEL_SIZE = 176;
 
   const TOOLS = {
     pen:      { label: 'Stylo',      key: 'p', kind: 'round',  spacing: 0.16, flow: 1,    soft: 0,    sizePressure: [0.16, 1] },
@@ -58,6 +82,7 @@
   const state = {
     tool: 'pen',
     color: '#1f2937',
+    color2: '#ffffff',
     size: 16,
     opacity: 1,
     smoothing: 0.3,
@@ -76,6 +101,16 @@
   let history = [];
   let hIndex = -1;
   let recent = [];
+  let palettes = [];
+  let activePaletteName = 'Par défaut';
+  let hsv = { h: 0, s: 0, v: 0 };
+  let wheelCtx = null;
+  let wheelDpr = 1;
+  let wheelGeom = null;
+  let wheelZone = null;
+  let wheelPointerId = null;
+  let wheelBaseHue = -1;
+  const wheelBaseCanvas = document.createElement('canvas');
   const viewState = { zoom: 1, panX: 0, panY: 0, fitScale: 1 };
   let spaceDown = false;
   let panId = null;
@@ -103,6 +138,45 @@
 
   function rgbToHex(r, g, b) {
     return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d > 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    return { h, s: max === 0 ? 0 : d / max, v: max };
+  }
+
+  function hsvToRgb(h, s, v) {
+    const c = v * s;
+    const hh = (((h % 360) + 360) % 360) / 60;
+    const x = c * (1 - Math.abs((hh % 2) - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (hh < 1) { r = c; g = x; }
+    else if (hh < 2) { r = x; g = c; }
+    else if (hh < 3) { g = c; b = x; }
+    else if (hh < 4) { g = x; b = c; }
+    else if (hh < 5) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [
+      Math.round((r + m) * 255),
+      Math.round((g + m) * 255),
+      Math.round((b + m) * 255),
+    ];
+  }
+
+  function clamp01(n) {
+    return n < 0 ? 0 : n > 1 ? 1 : n;
   }
 
   const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
@@ -783,19 +857,68 @@
     const n = normalizeHex(hex);
     if (!n) return false;
     state.color = n;
+    syncHsvFromColor();
     syncColorUI();
     saveSettings();
     return true;
   }
 
+  function syncHsvFromColor() {
+    const [r, g, b] = hexToRgb(state.color);
+    const n = rgbToHsv(r, g, b);
+    if (n.s > 0.0001) hsv.h = n.h;
+    hsv.s = n.s;
+    hsv.v = n.v;
+  }
+
+  function applyHsv() {
+    hsv.h = ((hsv.h % 360) + 360) % 360;
+    hsv.s = clamp01(hsv.s);
+    hsv.v = clamp01(hsv.v);
+    const [r, g, b] = hsvToRgb(hsv.h, hsv.s, hsv.v);
+    state.color = rgbToHex(r, g, b);
+    syncColorUI();
+    saveSettings();
+  }
+
+  function swapColors() {
+    const t = state.color;
+    state.color = state.color2;
+    state.color2 = t;
+    syncHsvFromColor();
+    syncColorUI();
+    saveSettings();
+  }
+
   function syncColorUI() {
     const c = state.color;
-    $('#colorPicker').value = c;
+    const primary = $('#primaryColor');
+    if (primary) primary.style.background = c;
+    const second = $('#secondaryColor');
+    if (second) second.style.background = state.color2;
     const hex = $('#hexInput');
     if (document.activeElement !== hex) hex.value = c.toUpperCase();
+    const hr = $('#hueRange'), sr = $('#satRange'), vr = $('#valRange');
+    if (hr) {
+      hr.value = Math.min(359, Math.round(hsv.h));
+      sr.value = Math.round(hsv.s * 100);
+      vr.value = Math.round(hsv.v * 100);
+      $('#hueVal').textContent = String(Math.round(hsv.h));
+      $('#satVal').textContent = String(Math.round(hsv.s * 100));
+      $('#valVal').textContent = String(Math.round(hsv.v * 100));
+      setSliderFill(hr);
+      setSliderFill(sr);
+      setSliderFill(vr);
+    }
+    drawWheel();
     document.querySelectorAll('#swatches .swatch, #recent .swatch').forEach((b) => {
       b.classList.toggle('active', b.dataset.color === c);
     });
+    const rem = $('#paletteRemove');
+    if (rem) {
+      const p = currentPalette();
+      rem.disabled = !p || !p.colors.includes(c);
+    }
   }
 
   function makeSwatch(color) {
@@ -807,6 +930,200 @@
     b.title = color.toUpperCase();
     b.addEventListener('click', () => setColor(color));
     return b;
+  }
+
+  /* --- Ensembles de couleurs --- */
+  function currentPalette() {
+    return palettes.find((p) => p.name === activePaletteName) || palettes[0] || null;
+  }
+
+  function renderPaletteSelect() {
+    const sel = $('#paletteSelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    for (const p of palettes) {
+      const o = document.createElement('option');
+      o.value = p.name;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    }
+    const cur = currentPalette();
+    if (cur) sel.value = cur.name;
+  }
+
+  function renderSwatches() {
+    const sw = $('#swatches');
+    if (!sw) return;
+    sw.innerHTML = '';
+    const p = currentPalette();
+    if (!p) return;
+    for (const c of p.colors) sw.appendChild(makeSwatch(c));
+  }
+
+  function addPaletteColor() {
+    const p = currentPalette();
+    if (!p || p.colors.includes(state.color)) return;
+    p.colors.push(state.color);
+    saveSettings();
+    renderSwatches();
+    syncColorUI();
+  }
+
+  function removePaletteColor() {
+    const p = currentPalette();
+    if (!p) return;
+    const next = p.colors.filter((c) => c !== state.color);
+    if (next.length === p.colors.length) return;
+    p.colors = next;
+    saveSettings();
+    renderSwatches();
+    syncColorUI();
+  }
+
+  /* --- Disque chromatique --- */
+  function setupWheel() {
+    const canvas = $('#colorWheel');
+    if (!canvas) return;
+    wheelDpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.round(WHEEL_SIZE * wheelDpr);
+    canvas.height = Math.round(WHEEL_SIZE * wheelDpr);
+    wheelCtx = canvas.getContext('2d');
+    wheelCtx.setTransform(wheelDpr, 0, 0, wheelDpr, 0, 0);
+    const c = WHEEL_SIZE / 2;
+    const outer = c - 2;
+    const inner = outer - 16;
+    const side = Math.floor(inner * 1.34);
+    wheelGeom = { c, outer, inner, side, x0: c - side / 2, y0: c - side / 2 };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const zone = wheelZoneAt(e);
+      if (!zone) return;
+      wheelZone = zone;
+      wheelPointerId = e.pointerId;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      e.preventDefault();
+      wheelSetFromEvent(e);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (wheelPointerId !== e.pointerId) return;
+      wheelSetFromEvent(e);
+    });
+    const end = (e) => {
+      if (wheelPointerId !== e.pointerId) return;
+      wheelPointerId = null;
+      wheelZone = null;
+      try { canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  function wheelPoint(e) {
+    const r = $('#colorWheel').getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (WHEEL_SIZE / (r.width || WHEEL_SIZE)),
+      y: (e.clientY - r.top) * (WHEEL_SIZE / (r.height || WHEEL_SIZE)),
+    };
+  }
+
+  function wheelZoneAt(e) {
+    const g = wheelGeom;
+    if (!g) return null;
+    const p = wheelPoint(e);
+    const dx = p.x - g.c, dy = p.y - g.c;
+    const d = Math.hypot(dx, dy);
+    if (p.x >= g.x0 && p.x <= g.x0 + g.side && p.y >= g.y0 && p.y <= g.y0 + g.side) return 'sv';
+    if (d >= g.inner - 1 && d <= g.outer + 4) return 'ring';
+    return null;
+  }
+
+  function wheelSetFromEvent(e) {
+    const g = wheelGeom;
+    if (!g || !wheelZone) return;
+    const p = wheelPoint(e);
+    if (wheelZone === 'ring') {
+      const dx = p.x - g.c, dy = p.y - g.c;
+      hsv.h = ((Math.atan2(dx, -dy) * 180 / Math.PI) + 360) % 360;
+    } else {
+      hsv.s = clamp01((p.x - g.x0) / g.side);
+      hsv.v = clamp01(1 - (p.y - g.y0) / g.side);
+    }
+    applyHsv();
+  }
+
+  function renderWheelBase() {
+    const g = wheelGeom;
+    if (!g) return;
+    wheelBaseCanvas.width = Math.round(WHEEL_SIZE * wheelDpr);
+    wheelBaseCanvas.height = Math.round(WHEEL_SIZE * wheelDpr);
+    const bctx = wheelBaseCanvas.getContext('2d');
+    bctx.setTransform(wheelDpr, 0, 0, wheelDpr, 0, 0);
+    const { c, outer, inner, side, x0, y0 } = g;
+    bctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE);
+    // Anneau de teinte : 0° en haut, sens horaire.
+    const midR = (outer + inner) / 2;
+    bctx.lineWidth = outer - inner;
+    for (let a = 0; a < 360; a++) {
+      const [r, gg, b] = hsvToRgb(a, 1, 1);
+      bctx.beginPath();
+      bctx.strokeStyle = rgbToHex(r, gg, b);
+      bctx.arc(c, c, midR, (a - 0.7 - 90) * Math.PI / 180, (a + 0.7 - 90) * Math.PI / 180);
+      bctx.stroke();
+    }
+    // Carré saturation / valeur pour la teinte active.
+    const [hr, hg, hb] = hsvToRgb(hsv.h, 1, 1);
+    bctx.fillStyle = rgbToHex(hr, hg, hb);
+    bctx.fillRect(x0, y0, side, side);
+    let gr = bctx.createLinearGradient(x0, 0, x0 + side, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    bctx.fillStyle = gr;
+    bctx.fillRect(x0, y0, side, side);
+    gr = bctx.createLinearGradient(0, y0, 0, y0 + side);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,1)');
+    bctx.fillStyle = gr;
+    bctx.fillRect(x0, y0, side, side);
+    bctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    bctx.lineWidth = 1;
+    bctx.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1);
+    wheelBaseHue = hsv.h;
+  }
+
+  function drawWheel() {
+    const ctx = wheelCtx;
+    const g = wheelGeom;
+    if (!ctx || !g) return;
+    if (wheelBaseHue !== hsv.h) renderWheelBase();
+    ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE);
+    ctx.drawImage(wheelBaseCanvas, 0, 0, WHEEL_SIZE, WHEEL_SIZE);
+    // Repère du carré S/V.
+    const mx = g.x0 + hsv.s * g.side;
+    const my = g.y0 + (1 - hsv.v) * g.side;
+    ctx.beginPath();
+    ctx.arc(mx, my, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(mx, my, 5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // Repère de teinte sur l'anneau.
+    const midR = (g.outer + g.inner) / 2;
+    const rad = hsv.h * Math.PI / 180;
+    ctx.save();
+    ctx.translate(g.c + midR * Math.sin(rad), g.c - midR * Math.cos(rad));
+    ctx.rotate(rad);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(-8, -4, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   function renderRecent() {
@@ -2429,11 +2746,16 @@
         pressure: state.pressure,
         palmReject: state.palmReject,
         recent,
+        color2: state.color2,
+        palettes,
+        activePalette: activePaletteName,
       }));
     } catch (_) { /* ignore */ }
   }
 
   function loadSettings() {
+    palettes = DEFAULT_PALETTES.map((p) => ({ name: p.name, colors: p.colors.slice() }));
+    activePaletteName = palettes[0].name;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
@@ -2441,6 +2763,7 @@
       if (!d || typeof d !== 'object') return;
       if (TOOLS[d.tool]) state.tool = d.tool;
       if (normalizeHex(d.color)) state.color = normalizeHex(d.color);
+      if (normalizeHex(d.color2)) state.color2 = normalizeHex(d.color2);
       if (Number.isFinite(d.size)) state.size = Math.min(120, Math.max(1, d.size));
       if (Number.isFinite(d.opacity)) state.opacity = Math.min(1, Math.max(0.01, d.opacity));
       if (Number.isFinite(d.smoothing)) state.smoothing = Math.min(1, Math.max(0, d.smoothing));
@@ -2448,6 +2771,19 @@
       if (typeof d.palmReject === 'boolean') state.palmReject = d.palmReject;
       if (Array.isArray(d.recent)) {
         recent = d.recent.filter((c) => normalizeHex(c)).map(normalizeHex).slice(0, 8);
+      }
+      if (Array.isArray(d.palettes)) {
+        const loaded = [];
+        for (const p of d.palettes) {
+          if (!p || typeof p.name !== 'string' || !Array.isArray(p.colors)) continue;
+          const colors = p.colors.filter((c) => normalizeHex(c)).map(normalizeHex);
+          const unique = colors.filter((c, i) => colors.indexOf(c) === i);
+          loaded.push({ name: p.name.slice(0, 40), colors: unique });
+        }
+        if (loaded.length) palettes = loaded;
+      }
+      if (typeof d.activePalette === 'string' && palettes.some((p) => p.name === d.activePalette)) {
+        activePaletteName = d.activePalette;
       }
     } catch (_) { /* ignore */ }
   }
@@ -2642,7 +2978,32 @@
     $('#fullBtn').addEventListener('click', toggleFullscreen);
     $('#panelToggle').addEventListener('click', () => $('#app').classList.toggle('panel-open'));
 
-    $('#colorPicker').addEventListener('input', (e) => setColor(e.target.value));
+    const second = $('#secondaryColor');
+    if (second) second.addEventListener('click', swapColors);
+    const sel = $('#paletteSelect');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        activePaletteName = sel.value;
+        renderSwatches();
+        syncColorUI();
+        saveSettings();
+      });
+    }
+    const pAdd = $('#paletteAdd');
+    if (pAdd) pAdd.addEventListener('click', addPaletteColor);
+    const pRem = $('#paletteRemove');
+    if (pRem) pRem.addEventListener('click', removePaletteColor);
+    const bindHsv = (id, apply) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        apply(Number(el.value));
+        applyHsv();
+      });
+    };
+    bindHsv('#hueRange', (v) => { hsv.h = v; });
+    bindHsv('#satRange', (v) => { hsv.s = v / 100; });
+    bindHsv('#valRange', (v) => { hsv.v = v / 100; });
     const hex = $('#hexInput');
     hex.addEventListener('change', () => {
       if (!setColor(hex.value)) hex.value = state.color.toUpperCase();
@@ -2892,8 +3253,10 @@
   function init() {
     loadSettings();
 
-    const sw = $('#swatches');
-    for (const c of PALETTE) sw.appendChild(makeSwatch(c));
+    syncHsvFromColor();
+    setupWheel();
+    renderPaletteSelect();
+    renderSwatches();
     renderRecent();
 
     syncControls();
