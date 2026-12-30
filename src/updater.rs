@@ -1,40 +1,30 @@
-//! XPen Studio — backend Rust (Tauri).
-//!
-//! L'interface de dessin reste dans `ui/` (HTML/CSS/JS, canvas + Pointer Events).
-//! Le Rust s'occupe de la fenêtre native, de l'installateur et des mises à jour
-//! depuis les versions GitHub du dépôt `nolanofficiel/dessin`.
+//! Mises à jour depuis les Releases GitHub du dépôt nolanofficiel/dessin.
 
 use std::fs::File;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
 
 const REPO: &str = "nolanofficiel/dessin";
 const INSTALLER_NAME: &str = "XPen-Studio-Setup.exe";
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, Debug)]
 pub struct UpdateInfo {
-    version: String,
-    notes: String,
-    url: String,
-    size: u64,
-    current: String,
+    pub version: String,
+    pub notes: String,
+    pub url: String,
+    pub current: String,
 }
 
-/// Version de l'application (lue dans Cargo.toml).
-#[tauri::command]
-fn app_version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
+pub fn current_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }
 
-/// Interroge la dernière version publiée sur GitHub.
-/// Renvoie `None` si l'application est déjà à jour.
-#[tauri::command]
-fn check_update() -> Result<Option<UpdateInfo>, String> {
+/// Interroge la dernière Release GitHub. `Ok(None)` = déjà à jour.
+pub fn check_update() -> Result<Option<UpdateInfo>, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
         .timeout(Duration::from_secs(20))
@@ -63,7 +53,7 @@ fn check_update() -> Result<Option<UpdateInfo>, String> {
 
     let latest = semver::Version::parse(tag.trim_start_matches('v'))
         .map_err(|e| format!("Version illisible : {e}"))?;
-    let current = semver::Version::parse(env!("CARGO_PKG_VERSION"))
+    let current = semver::Version::parse(current_version())
         .map_err(|e| format!("Version locale illisible : {e}"))?;
 
     if latest <= current {
@@ -103,24 +93,13 @@ fn check_update() -> Result<Option<UpdateInfo>, String> {
             .unwrap_or("")
             .to_string(),
         url,
-        size: asset.get("size").and_then(|s| s.as_u64()).unwrap_or(0),
-        current: current.to_string(),
+        current: current_version().to_string(),
     }))
 }
 
-/// Télécharge le nouvel installateur en arrière-plan, l'installe en silence,
-/// puis relance l'application. La progression est envoyée à l'interface.
-#[tauri::command]
-fn install_update(app: AppHandle, url: String) -> Result<(), String> {
-    std::thread::spawn(move || {
-        if let Err(err) = download_and_launch(&app, &url) {
-            let _ = app.emit("update-error", err);
-        }
-    });
-    Ok(())
-}
-
-fn download_and_launch(app: &AppHandle, url: &str) -> Result<(), String> {
+/// Télécharge l'installateur, le lance en silence puis quitte l'application.
+/// Le script PowerShell relance l'application installée à la fin.
+pub fn install_update<F: Fn(u64, u64)>(url: &str, progress: F) -> Result<(), String> {
     let resp = ureq::get(url)
         .set("User-Agent", "XPen-Studio")
         .call()
@@ -151,32 +130,20 @@ fn download_and_launch(app: &AppHandle, url: &str) -> Result<(), String> {
         done += n as u64;
         if done - last_emit >= 200_000 || (total > 0 && done >= total) {
             last_emit = done;
-            let _ = app.emit(
-                "update-progress",
-                serde_json::json!({ "done": done, "total": total }),
-            );
+            progress(done, total);
         }
     }
     drop(file);
+    progress(done, if total > 0 { total } else { done });
 
-    let _ = app.emit(
-        "update-progress",
-        serde_json::json!({ "done": done, "total": if total > 0 { total } else { done } }),
-    );
-    let _ = app.emit("update-installing", ());
+    spawn_installer(&path)?;
 
-    launch_installer(&path)?;
-
-    // Laisse le script de mise à jour démarrer avant de fermer l'application.
     std::thread::sleep(Duration::from_millis(800));
-    app.exit(0);
-    Ok(())
+    std::process::exit(0);
 }
 
-/// Sur Windows : attend la fermeture de l'application, lance l'installateur
-/// NSIS en mode silencieux (`/S`), puis relance le nouvel exécutable.
 #[cfg(target_os = "windows")]
-fn launch_installer(path: &Path) -> Result<(), String> {
+fn spawn_installer(path: &std::path::Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -206,18 +173,6 @@ fn launch_installer(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn launch_installer(_path: &Path) -> Result<(), String> {
+fn spawn_installer(_path: &std::path::Path) -> Result<(), String> {
     Err("Mise à jour automatique disponible seulement sur Windows".into())
-}
-
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            app_version,
-            check_update,
-            install_update
-        ])
-        .run(tauri::generate_context!())
-        .expect("Erreur au lancement de XPen Studio");
 }

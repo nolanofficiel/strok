@@ -1,16 +1,9 @@
 {
   "name": "xpen-studio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
-  "description": "Application de dessin pour tablette XP-Pen, en Rust (Tauri)",
+  "description": "Application de dessin pour tablette XP-Pen, en Rust natif",
   "scripts": {
-    "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "icon": "tauri icon build/app-icon.svg",
     "bump": "node scripts/bump.mjs"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2"
   }
 }

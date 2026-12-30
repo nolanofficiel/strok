@@ -1,9 +1,9 @@
+target/
 node_modules/
-src-tauri/target/
-src-tauri/gen/
 dist/
 *.log
 .env
 *.key
 .DS_Store
 Thumbs.db
+XPen-Studio-Setup-*.exe
