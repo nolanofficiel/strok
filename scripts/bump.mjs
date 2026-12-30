@@ -86,6 +86,8 @@ try {
 }
 
 // 2) Lance le workflow qui crée la Release et y ajoute l'installateur
+// (petite attente : GitHub doit voir le nouveau commit avant le lancement)
+await new Promise((r) => setTimeout(r, 3000));
 const tag = 'v' + next;
 console.log('\nLancement de la publication de la Release ' + tag + '…');
 
