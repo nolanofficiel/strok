@@ -60,6 +60,9 @@ kbd{
   font-size:17px;
 }
 .nav-brand:hover{text-decoration:none}
+.nav-icon{border-radius:8px}
+.cta-icon{border-radius:16px;box-shadow:0 10px 28px rgba(60,130,255,.35)}
+.win-logo img{border-radius:4px}
 .nav-links{
   display:flex;
   align-items:center;

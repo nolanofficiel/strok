@@ -1,13 +1,13 @@
 {
   "name": "strok",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Strok : application de dessin pour tablette XP-Pen (Windows et web)",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "icon": "tauri icon build/app-icon.svg",
+    "icon": "tauri icon build/app-icon.png",
     "bump": "node scripts/bump.mjs"
   },
   "devDependencies": {

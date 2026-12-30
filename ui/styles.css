@@ -85,18 +85,18 @@ button:disabled {
 .brand-logo {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #6d7cff, #c084fc);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(124, 140, 255, 0.35);
+  border-radius: 9px;
+  overflow: hidden;
+  display: block;
+  box-shadow: 0 4px 14px rgba(60, 130, 255, 0.3);
   flex: none;
 }
 
-.brand-logo .icon {
-  width: 17px;
-  height: 17px;
+.brand-logo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
 }
 
 .brand-text {
@@ -1206,8 +1206,7 @@ body.panning #panCursor .hand-grabbing {
 }
 
 .brand-logo {
-  background: linear-gradient(180deg, #3b93ff, #1677e8);
-  box-shadow: 0 6px 18px rgba(22, 119, 232, 0.35);
+  box-shadow: 0 6px 18px rgba(60, 130, 255, 0.35);
 }
 
 .brand-text small {
@@ -2085,9 +2084,11 @@ body {
   box-sizing: content-box;
 }
 
-.tb-logo .icon {
-  width: 16px;
-  height: 16px;
+.tb-logo img {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  display: block;
 }
 
 .titlebar .menubar {
