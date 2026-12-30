@@ -28,34 +28,35 @@
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
   </svg>
 
   <!-- Écran d'accueil -->
   <section class="home" id="home" hidden>
-    <header class="home-top">
+    <aside class="home-side">
       <div class="brand">
         <span class="brand-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
         <span class="brand-text">XPen Studio<small>Dessin pour tablette</small></span>
       </div>
-      <div class="top-actions">
+      <button class="home-new" id="newBtn">Nouveau fichier</button>
+      <button class="home-open" id="openHomeBtn">Ouvrir</button>
+      <span class="home-sep"></span>
+      <nav class="home-nav">
+        <span class="home-nav-item active"><svg class="icon"><use href="#i-home"/></svg>Accueil</span>
+      </nav>
+      <div class="home-side-foot">
         <button class="btn update-btn" id="updateBtnHome" title="Vérifier les mises à jour" hidden>
           <svg class="icon"><use href="#i-refresh"/></svg><span id="updateLabelHome">Mises à jour</span>
         </button>
       </div>
-    </header>
-    <div class="home-body">
-      <div class="home-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></div>
-      <h1>XPen Studio</h1>
-      <p class="home-sub">Dessin pour tablette XP-Pen · format de toile .xpen</p>
-      <div class="home-actions">
-        <button class="btn primary big" id="newBtn"><svg class="icon"><use href="#i-plus"/></svg><span>Créer une toile</span></button>
-        <button class="btn big" id="openHomeBtn"><svg class="icon"><use href="#i-folder"/></svg><span>Ouvrir une toile…</span></button>
+    </aside>
+    <main class="home-main">
+      <div class="home-head">
+        <h2>Récents</h2>
+        <span class="home-count" id="homeCount"></span>
       </div>
-      <div class="home-recent">
-        <h3>Toiles récentes</h3>
-        <div class="home-recent-list" id="homeRecent"></div>
-      </div>
-    </div>
+      <div class="home-grid" id="homeRecent"></div>
+    </main>
   </section>
 
   <div class="app" id="app" hidden>

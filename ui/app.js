@@ -1155,7 +1155,7 @@
         project.path = path;
         project.name = baseName(path);
         project.modified = false;
-        addRecentFile(path);
+        touchRecentFile(path, project.name, makeThumbnail());
         updateTitle();
         toast('Toile enregistrée : ' + project.name);
         return true;
@@ -1164,6 +1164,7 @@
       downloadBytes(bytes, name);
       project.name = name;
       project.modified = false;
+      touchRecentFile(null, name, makeThumbnail());
       updateTitle();
       toast('Toile enregistrée : ' + name);
       return true;
@@ -1180,7 +1181,7 @@
       project.path = path || null;
       project.name = path ? baseName(path) : fallbackName || 'dessin.xpen';
       project.modified = false;
-      if (path) addRecentFile(path);
+      touchRecentFile(path || null, project.name, makeThumbnail());
       showEditor();
       resetView();
       toast('Toile ouverte : ' + project.name);
@@ -1230,7 +1231,23 @@
     try {
       const raw = localStorage.getItem(RECENT_FILES_KEY);
       const list = raw ? JSON.parse(raw) : [];
-      recentFiles = Array.isArray(list) ? list.filter((p) => typeof p === 'string').slice(0, 8) : [];
+      recentFiles = [];
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (typeof item === 'string') {
+            recentFiles.push({ path: item, name: baseName(item), thumb: null, time: 0 });
+          } else if (item && typeof item === 'object' && (typeof item.path === 'string' || typeof item.name === 'string')) {
+            const p = typeof item.path === 'string' ? item.path : null;
+            recentFiles.push({
+              path: p,
+              name: typeof item.name === 'string' ? item.name : baseName(p),
+              thumb: typeof item.thumb === 'string' ? item.thumb : null,
+              time: Number(item.time) || 0,
+            });
+          }
+        }
+      }
+      recentFiles = recentFiles.slice(0, 12);
     } catch (_) {
       recentFiles = [];
     }
@@ -1242,65 +1259,134 @@
     } catch (_) { /* ignore */ }
   }
 
-  function addRecentFile(path) {
-    if (!path) return;
-    recentFiles = [path, ...recentFiles.filter((p) => p !== path)].slice(0, 8);
+  function makeThumbnail() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 384;
+      c.height = 240;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      for (const layer of state.layers) {
+        if (!layer.visible) continue;
+        ctx.globalAlpha = layer.opacity;
+        ctx.drawImage(layer.canvas, 0, 0, c.width, c.height);
+      }
+      ctx.globalAlpha = 1;
+      return c.toDataURL('image/jpeg', 0.72);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function recentKey(entry) {
+    return entry.path ? entry.path : 'local:' + entry.name;
+  }
+
+  function touchRecentFile(path, name, thumb) {
+    const entry = {
+      path: path || null,
+      name: name || baseName(path || 'dessin.xpen'),
+      thumb: thumb || null,
+      time: Date.now(),
+    };
+    const key = recentKey(entry);
+    recentFiles = [entry, ...recentFiles.filter((e) => recentKey(e) !== key)].slice(0, 12);
     saveRecentFiles();
     renderHomeRecent();
   }
 
   function removeRecentFile(path) {
-    recentFiles = recentFiles.filter((p) => p !== path);
+    recentFiles = recentFiles.filter((e) => e.path !== path);
     saveRecentFiles();
     renderHomeRecent();
   }
 
-  function openRecent(path) {
+  function openRecent(entry) {
     const invoke = tauriInvoke();
-    if (!invoke) return;
+    if (!invoke || !entry.path) {
+      toast('Ouvre cette toile depuis l’application installée.');
+      return;
+    }
     guard(() => {
-      invoke('read_project', { path })
-        .then((res) => loadBytes(base64ToBytes(res.data), res.path || path))
+      invoke('read_project', { path: entry.path })
+        .then((res) => loadBytes(base64ToBytes(res.data), res.path || entry.path))
         .catch((err) => {
           toast('Ouverture impossible : ' + err);
-          removeRecentFile(path);
+          removeRecentFile(entry.path);
         });
     });
+  }
+
+  function timeAgo(ts) {
+    if (!ts) return '';
+    const diff = Date.now() - ts;
+    if (diff < 60000) return 'à l’instant';
+    const min = Math.floor(diff / 60000);
+    if (min < 60) return 'il y a ' + min + ' min';
+    const h = Math.floor(min / 60);
+    if (h < 24) return 'il y a ' + h + (h === 1 ? ' heure' : ' heures');
+    const d = Math.floor(h / 24);
+    if (d === 1) return 'hier';
+    if (d < 30) return 'il y a ' + d + ' jours';
+    return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function renderHomeRecent() {
     const box = $('#homeRecent');
     if (!box) return;
     box.innerHTML = '';
-    if (!tauriInvoke()) {
-      const p = document.createElement('p');
-      p.className = 'home-recent-empty';
-      p.textContent = 'Les toiles récentes s’ouvrent depuis l’application installée.';
-      box.appendChild(p);
-      return;
+    const count = $('#homeCount');
+    if (count) {
+      count.textContent = recentFiles.length
+        ? recentFiles.length + (recentFiles.length === 1 ? ' toile' : ' toiles')
+        : '';
     }
     if (!recentFiles.length) {
       const p = document.createElement('p');
-      p.className = 'home-recent-empty';
-      p.textContent = 'Aucune toile pour l’instant. Crée ta première toile !';
+      p.className = 'home-empty';
+      p.textContent = 'Aucune toile récente. Clique sur « Nouveau fichier » pour commencer.';
       box.appendChild(p);
       return;
     }
-    for (const path of recentFiles) {
-      const name = baseName(path);
-      const folder = path.slice(0, path.length - name.length).replace(/[\\/]+$/, '');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'home-recent-row';
-      const n = document.createElement('span');
-      n.className = 'home-recent-name';
-      n.textContent = name;
-      const f = document.createElement('span');
-      f.className = 'home-recent-folder';
-      f.textContent = folder;
-      btn.append(n, f);
-      btn.addEventListener('click', () => openRecent(path));
-      box.appendChild(btn);
+    for (const entry of recentFiles) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'home-card';
+      card.title = entry.path || entry.name;
+
+      const thumb = document.createElement('span');
+      thumb.className = 'home-card-thumb';
+      if (entry.thumb) {
+        const img = document.createElement('img');
+        img.src = entry.thumb;
+        img.alt = '';
+        thumb.appendChild(img);
+      } else {
+        thumb.innerHTML = '<svg class="icon"><use href="#i-pen"/></svg>';
+      }
+      const badge = document.createElement('span');
+      badge.className = 'home-card-badge';
+      badge.innerHTML = '<svg class="icon"><use href="#i-pen"/></svg>';
+      thumb.appendChild(badge);
+
+      const body = document.createElement('span');
+      body.className = 'home-card-body';
+      const name = document.createElement('span');
+      name.className = 'home-card-name';
+      name.textContent = entry.name;
+      const meta = document.createElement('span');
+      meta.className = 'home-card-meta';
+      meta.textContent = ['.xpen', timeAgo(entry.time)].filter(Boolean).join(' • ');
+      const loc = document.createElement('span');
+      loc.className = 'home-card-loc';
+      loc.innerHTML = '<svg class="icon"><use href="#i-monitor"/></svg>';
+      loc.appendChild(document.createTextNode(entry.path ? 'Sur l’ordinateur' : 'Dans le navigateur'));
+      body.append(name, meta, loc);
+
+      card.append(thumb, body);
+      card.addEventListener('click', () => openRecent(entry));
+      box.appendChild(card);
     }
   }
 
