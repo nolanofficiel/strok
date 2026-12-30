@@ -61,19 +61,19 @@ const run = (cmd, opts = {}) => execSync(cmd, { cwd: root, stdio: opts.quiet ? '
 
 run('git add -A');
 run('git commit -m "Version ' + next + '"');
-run('git push "https://x-access-token:' + token + '@github.com/nolanofficiel/dessin.git" HEAD:main', { quiet: true });
+run('git push "https://x-access-token:' + token + '@github.com/nolanofficiel/strok.git" HEAD:main', { quiet: true });
 
 console.log('\nVersion ' + next + ' envoyée. Lancement de la publication de la Release v' + next + '…');
 
 // Attend que GitHub ait reçu le nouveau commit avant de lancer le workflow.
 await new Promise((r) => setTimeout(r, 3000));
 
-const res = await fetch('https://api.github.com/repos/nolanofficiel/dessin/actions/workflows/release.yml/dispatches', {
+const res = await fetch('https://api.github.com/repos/nolanofficiel/strok/actions/workflows/release.yml/dispatches', {
   method: 'POST',
   headers: {
     Authorization: 'Bearer ' + token,
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'xpen-bump',
+    'User-Agent': 'strok-bump',
     'Content-Type': 'application/json',
   },
   body: JSON.stringify({ ref: 'main' }),
@@ -84,5 +84,5 @@ if (res.status !== 204) {
 }
 
 console.log('Publication lancée. La Release arrive dans environ 5 minutes :');
-console.log('  https://github.com/nolanofficiel/dessin/releases');
-console.log('Suivi : https://github.com/nolanofficiel/dessin/actions');
+console.log('  https://github.com/nolanofficiel/strok/releases');
+console.log('Suivi : https://github.com/nolanofficiel/strok/actions');

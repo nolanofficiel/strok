@@ -1,8 +1,9 @@
-//! XPen Studio — backend Rust (Tauri).
+//! Strok — backend Rust (Tauri).
 //!
 //! L'interface de dessin reste dans `ui/` (HTML/CSS/JS, canvas + Pointer Events).
+//! La même interface sert aussi de version web sur GitHub Pages.
 //! Le Rust s'occupe de la fenêtre native, de l'installateur et des mises à jour
-//! depuis les versions GitHub du dépôt `nolanofficiel/dessin`.
+//! depuis les versions GitHub du dépôt `nolanofficiel/strok`.
 
 use std::fs::File;
 use std::io::{Read, Write};
@@ -14,8 +15,8 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent};
 
-const REPO: &str = "nolanofficiel/dessin";
-const INSTALLER_NAME: &str = "XPen-Studio-Setup.exe";
+const REPO: &str = "nolanofficiel/strok";
+const INSTALLER_NAME: &str = "Strok-Setup.exe";
 
 #[derive(Serialize, Clone)]
 pub struct UpdateInfo {
@@ -45,7 +46,7 @@ fn check_update() -> Result<Option<UpdateInfo>, String> {
         .get(&format!(
             "https://api.github.com/repos/{REPO}/releases/latest"
         ))
-        .set("User-Agent", "XPen-Studio")
+        .set("User-Agent", "Strok")
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| format!("GitHub injoignable ({e})"))?
@@ -123,7 +124,7 @@ fn install_update(app: AppHandle, url: String) -> Result<(), String> {
 
 fn download_and_launch(app: &AppHandle, url: &str) -> Result<(), String> {
     let resp = ureq::get(url)
-        .set("User-Agent", "XPen-Studio")
+        .set("User-Agent", "Strok")
         .call()
         .map_err(|e| format!("Téléchargement impossible ({e})"))?;
 
@@ -181,7 +182,7 @@ fn launch_installer(path: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const INSTALLED_EXE: &str = r"XPen Studio\XPen Studio.exe";
+    const INSTALLED_EXE: &str = r"Strok\Strok.exe";
 
     let installer = path.to_string_lossy().replace('\'', "''");
     let script = format!(
@@ -212,7 +213,7 @@ fn launch_installer(_path: &Path) -> Result<(), String> {
 }
 
 /* ============================================================
-   Fichiers de toile .xpen (enregistrer / ouvrir)
+   Fichiers de toile .strok (enregistrer / ouvrir)
    ============================================================ */
 
 /// Contenu d'une toile : chemin du fichier et octets encodés en base64.
@@ -226,7 +227,7 @@ fn projects_dir() -> PathBuf {
     let home = std::env::var("USERPROFILE")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir());
-    let dir = home.join("Pictures").join("XPen Studio");
+    let dir = home.join("Pictures").join("Strok");
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -242,9 +243,9 @@ fn encode_project(path: String, bytes: &[u8]) -> OpenedProject {
 #[tauri::command]
 fn pick_open_project() -> Result<Option<OpenedProject>, String> {
     let picked = rfd::FileDialog::new()
-        .add_filter("Toile XPen Studio", &["xpen"])
+        .add_filter("Toile Strok", &["strok", "xpen"])
         .set_directory(projects_dir())
-        .set_title("Ouvrir une toile XPen Studio")
+        .set_title("Ouvrir une toile Strok")
         .pick_file();
     match picked {
         Some(p) => {
@@ -279,12 +280,12 @@ fn save_project(
         Some(p) if !p.is_empty() => Some(PathBuf::from(p)),
         _ => {
             let name = if suggested.is_empty() {
-                "dessin.xpen".to_string()
+                "dessin.strok".to_string()
             } else {
                 suggested
             };
             rfd::FileDialog::new()
-                .add_filter("Toile XPen Studio", &["xpen"])
+                .add_filter("Toile Strok", &["strok"])
                 .set_directory(projects_dir())
                 .set_file_name(name)
                 .set_title("Enregistrer la toile")
@@ -292,12 +293,14 @@ fn save_project(
                 .map(|p| {
                     let has_ext = p
                         .extension()
-                        .map(|e| e.eq_ignore_ascii_case("xpen"))
+                        .map(|e| {
+                            e.eq_ignore_ascii_case("strok") || e.eq_ignore_ascii_case("xpen")
+                        })
                         .unwrap_or(false);
                     if has_ext {
                         p
                     } else {
-                        p.with_extension("xpen")
+                        p.with_extension("strok")
                     }
                 })
         }
@@ -313,7 +316,7 @@ fn save_project(
 
     // Écriture dans un fichier temporaire puis renommage, pour ne jamais
     // casser une toile existante si l'écriture échoue en cours de route.
-    let tmp = path.with_extension("xpen.tmp");
+    let tmp = path.with_extension("strok.tmp");
     std::fs::write(&tmp, &bytes).map_err(|e| format!("Écriture impossible ({e})"))?;
     std::fs::rename(&tmp, &path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
@@ -396,7 +399,7 @@ fn window_state_path() -> PathBuf {
     let base = std::env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir());
-    let dir = base.join("XPen Studio");
+    let dir = base.join("Strok");
     let _ = std::fs::create_dir_all(&dir);
     dir.join("window.json")
 }
@@ -485,5 +488,5 @@ pub fn run() {
             win_close
         ])
         .run(tauri::generate_context!())
-        .expect("Erreur au lancement de XPen Studio");
+        .expect("Erreur au lancement de Strok");
 }

@@ -1,13 +1,13 @@
 [package]
-name = "xpen-studio"
-version = "1.1.5"
-description = "Application de dessin pour tablette XP-Pen"
+name = "strok"
+version = "1.2.0"
+description = "Strok : application de dessin pour tablette XP-Pen (Windows et web)"
 authors = ["nolanofficiel"]
 edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "xpen_studio_lib"
+name = "strok_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -1,6 +1,6 @@
 // Récupère la dernière version publiée sur GitHub et met à jour les liens.
 (function () {
-  var API = 'https://api.github.com/repos/nolanofficiel/dessin/releases/latest';
+  var API = 'https://api.github.com/repos/nolanofficiel/strok/releases/latest';
 
   function setText(id, text) {
     var el = document.getElementById(id);

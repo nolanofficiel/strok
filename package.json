@@ -1,8 +1,8 @@
 {
-  "name": "xpen-studio",
-  "version": "1.1.5",
+  "name": "strok",
+  "version": "1.2.0",
   "private": true,
-  "description": "Application de dessin pour tablette XP-Pen, en Rust (Tauri)",
+  "description": "Strok : application de dessin pour tablette XP-Pen (Windows et web)",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

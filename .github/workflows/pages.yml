@@ -1,10 +1,11 @@
-name: Publier le site
+name: Publier le site et la version web
 
 on:
   push:
     branches: [main]
     paths:
       - 'site/**'
+      - 'ui/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -26,11 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Assembler le site (page d'accueil + application web dans /app/)
+        run: |
+          mkdir -p _site/app
+          cp -r site/. _site/
+          cp -r ui/. _site/app/
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
 
       - id: deployment
         uses: actions/deploy-pages@v4

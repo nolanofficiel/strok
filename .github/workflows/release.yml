@@ -42,8 +42,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v${{ steps.ver.outputs.version }}
-          releaseName: 'XPen Studio v${{ steps.ver.outputs.version }}'
-          releaseBody: 'Installateur Windows de XPen Studio v${{ steps.ver.outputs.version }}. Les applications déjà installées se mettent à jour toutes seules.'
+          releaseName: 'Strok v${{ steps.ver.outputs.version }}'
+          releaseBody: 'Installateur Windows de Strok v${{ steps.ver.outputs.version }}. Version web : https://nolanofficiel.github.io/strok/app/ — Les applications déjà installées se mettent à jour toutes seules.'
           releaseDraft: false
           prerelease: false
           args: ''

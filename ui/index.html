@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
-  <title>XPen Studio — Dessin</title>
+  <title>Strok — Dessin</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -48,7 +49,7 @@
     <aside class="home-side">
       <div class="brand home-brand">
         <span class="brand-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
-        <span class="brand-text">XPen Studio<small>Dessin pour tablette</small></span>
+        <span class="brand-text">Strok<small>Dessin pour tablette</small></span>
       </div>
       <button class="home-new" id="newBtn">Nouveau fichier</button>
       <button class="home-open" id="openHomeBtn">Ouvrir</button>
@@ -57,7 +58,7 @@
         <span class="home-nav-item active"><svg class="icon"><use href="#i-home"/></svg><span>Accueil</span></span>
       </nav>
       <div class="home-side-foot">
-        <span class="home-foot-note">Toiles enregistrées au format .xpen</span>
+        <span class="home-foot-note">Toiles enregistrées au format .strok</span>
         <button class="btn update-btn" id="updateBtnHome" title="Vérifier les mises à jour" hidden>
           <svg class="icon"><use href="#i-refresh"/></svg><span id="updateLabelHome">Mises à jour</span>
         </button>
@@ -78,13 +79,13 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
-        <span class="brand-text">XPen Studio<small>Dessin pour tablette</small></span>
+        <span class="brand-text">Strok<small>Dessin pour tablette</small></span>
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="homeBtn" title="Accueil" aria-label="Accueil"><svg class="icon"><use href="#i-home"/></svg></button>
         <button class="icon-btn" id="saveBtn" title="Enregistrer la toile (Ctrl+S)
 Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use href="#i-save"/></svg></button>
-        <button class="icon-btn" id="openBtn" title="Ouvrir une toile .xpen" aria-label="Ouvrir"><svg class="icon"><use href="#i-folder"/></svg></button>
+        <button class="icon-btn" id="openBtn" title="Ouvrir une toile .strok" aria-label="Ouvrir"><svg class="icon"><use href="#i-folder"/></svg></button>
         <span class="sep"></span>
         <button class="icon-btn" id="undoBtn" title="Annuler (Ctrl+Z)" aria-label="Annuler"><svg class="icon"><use href="#i-undo"/></svg></button>
         <button class="icon-btn" id="redoBtn" title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir"><svg class="icon"><use href="#i-redo"/></svg></button>
@@ -185,7 +186,7 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
     </main>
   </div>
 
-  <input type="file" id="fileInput" accept=".xpen" hidden>
+  <input type="file" id="fileInput" accept=".strok,.xpen" hidden>
 
   <!-- Fenêtre de confirmation -->
   <div class="modal-backdrop" id="confirmModal" hidden>

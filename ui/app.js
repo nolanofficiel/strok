@@ -869,7 +869,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'dessin-xpen.png';
+      a.download = 'strok.png';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -977,9 +977,10 @@
   }
 
   /* ============================================================
-     Toile .xpen : format, enregistrer, ouvrir, récents, accueil
+     Toile .strok : format, enregistrer, ouvrir, récents, accueil
      ============================================================ */
-  const PROJECT_MAGIC = [0x58, 0x50, 0x45, 0x4e]; // "XPEN"
+  const PROJECT_MAGIC = [0x53, 0x54, 0x52, 0x4f]; // "STRO"
+  const LEGACY_MAGIC = [0x58, 0x50, 0x45, 0x4e]; // "XPEN" (anciennes toiles)
   const PROJECT_VERSION = 1;
   const RECENT_FILES_KEY = 'xpen-studio-recents-v1';
   let project = null; // raccourci vers le projet de l'onglet actif : { path, name, modified }
@@ -999,6 +1000,47 @@
     return t && t.core && t.core.invoke ? t.core.invoke : null;
   }
 
+  /* Stockage des toiles dans le navigateur (IndexedDB) : dans la version
+     web, les toiles récentes se rouvrent sans fichier sur le disque. */
+  const WEB_DB = 'strok-web-v1';
+  const WEB_STORE = 'toiles';
+
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('stockage indisponible')); return; }
+      const req = indexedDB.open(WEB_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(WEB_STORE)) db.createObjectStore(WEB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('stockage indisponible'));
+    });
+  }
+
+  async function idbTx(mode, fn) {
+    const db = await idbOpen();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(WEB_STORE, mode);
+        const req = fn(tx.objectStore(WEB_STORE));
+        tx.oncomplete = () => resolve(req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error || new Error('stockage impossible'));
+        tx.onabort = () => reject(tx.error || new Error('stockage impossible'));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  function idbPut(key, buffer) {
+    return idbTx('readwrite', (s) => s.put(buffer, key));
+  }
+
+  function idbGet(key) {
+    return idbTx('readonly', (s) => s.get(key));
+  }
+
   function baseName(path) {
     return String(path).split(/[\\/]/).pop() || String(path);
   }
@@ -1006,11 +1048,11 @@
   function updateTitle() {
     const homeOpen = !$('#home').hidden;
     if (homeOpen || !project) {
-      document.title = 'XPen Studio';
+      document.title = 'Strok';
       return;
     }
     const name = project.name || 'Sans titre';
-    document.title = 'XPen Studio — ' + name + (project.modified ? ' •' : '');
+    document.title = 'Strok — ' + name + (project.modified ? ' •' : '');
   }
 
   function setModified(m) {
@@ -1109,9 +1151,9 @@
     if (buf.byteLength < 24) throw new Error('fichier trop court');
     const dv = new DataView(buf);
     const magic = new Uint8Array(buf, 0, 4);
-    for (let i = 0; i < 4; i++) {
-      if (magic[i] !== PROJECT_MAGIC[i]) throw new Error('ce fichier n’est pas une toile .xpen');
-    }
+    const isStrok = magic[0] === PROJECT_MAGIC[0] && magic[1] === PROJECT_MAGIC[1] && magic[2] === PROJECT_MAGIC[2] && magic[3] === PROJECT_MAGIC[3];
+    const isLegacy = magic[0] === LEGACY_MAGIC[0] && magic[1] === LEGACY_MAGIC[1] && magic[2] === LEGACY_MAGIC[2] && magic[3] === LEGACY_MAGIC[3];
+    if (!isStrok && !isLegacy) throw new Error('ce fichier n’est pas une toile .strok');
     const version = dv.getUint32(4, true);
     if (version !== PROJECT_VERSION) {
       throw new Error('version de format non prise en charge (' + version + ')');
@@ -1175,8 +1217,8 @@
   }
 
   function suggestedName() {
-    const n = (project && project.name) || 'dessin.xpen';
-    return /\.xpen$/i.test(n) ? n : n + '.xpen';
+    const n = (project && project.name) || 'dessin.strok';
+    return /\.(strok|xpen)$/i.test(n) ? n : n + '.strok';
   }
 
   async function saveProject(saveAs) {
@@ -1187,7 +1229,7 @@
       if (invoke) {
         const path = await invoke('save_project', {
           currentPath: saveAs ? null : project.path,
-          suggested: saveAs ? 'dessin.xpen' : suggestedName(),
+          suggested: saveAs ? 'dessin.strok' : suggestedName(),
           data: bytesToBase64(bytes),
         });
         if (!path) return false;
@@ -1200,11 +1242,13 @@
         toast('Toile enregistrée : ' + project.name);
         return true;
       }
-      const name = saveAs ? 'dessin.xpen' : suggestedName();
+      const name = saveAs ? 'dessin.strok' : suggestedName();
       downloadBytes(bytes, name);
+      project.path = null;
       project.name = name;
       project.modified = false;
       markDocSaved();
+      idbPut(name, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).catch(() => {});
       touchRecentFile(null, name, makeThumbnail());
       updateTitle();
       toast('Toile enregistrée : ' + name);
@@ -1224,7 +1268,7 @@
   async function loadBytes(buffer, path, fallbackName) {
     try {
       const parsed = await parseProject(buffer);
-      const name = path ? baseName(path) : fallbackName || 'dessin.xpen';
+      const name = path ? baseName(path) : fallbackName || 'dessin.strok';
       // Réutilise l'onglet vierge « Sans titre » s'il est seul et non modifié.
       if (cur() && cur().empty && !cur().project.modified && docs.length === 1) {
         docs = [];
@@ -1240,6 +1284,10 @@
         w: parsed.w,
         h: parsed.h,
       });
+      if (!tauriInvoke()) {
+        const copy = buffer instanceof ArrayBuffer ? buffer.slice(0) : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+        idbPut(name, copy).catch(() => {});
+      }
       showEditor();
       activateDoc(doc);
       fitPaper();
@@ -1461,7 +1509,7 @@
   function touchRecentFile(path, name, thumb) {
     const entry = {
       path: path || null,
-      name: name || baseName(path || 'dessin.xpen'),
+        name: name || baseName(path || 'dessin.strok'),
       thumb: thumb || null,
       time: Date.now(),
     };
@@ -1479,7 +1527,23 @@
 
   function openRecent(entry) {
     const invoke = tauriInvoke();
-    if (!invoke || !entry.path) {
+    if (!invoke) {
+      if (entry.path) {
+        toast('Ouvre cette toile depuis l’application installée.');
+        return;
+      }
+      idbGet(entry.name)
+        .then((buf) => {
+          if (!buf) {
+            toast('Cette toile n’est plus dans le navigateur. Ouvre ton fichier .strok.');
+            return;
+          }
+          loadBytes(buf, null, entry.name);
+        })
+        .catch(() => toast('Ouverture impossible : stockage du navigateur indisponible'));
+      return;
+    }
+    if (!entry.path) {
       toast('Ouvre cette toile depuis l’application installée.');
       return;
     }
@@ -1550,7 +1614,7 @@
       name.textContent = entry.name;
       const meta = document.createElement('span');
       meta.className = 'home-card-meta';
-      meta.textContent = ['.xpen', timeAgo(entry.time)].filter(Boolean).join(' • ');
+      meta.textContent = ['.strok', timeAgo(entry.time)].filter(Boolean).join(' • ');
       const loc = document.createElement('span');
       loc.className = 'home-card-loc';
       loc.innerHTML = '<svg class="icon"><use href="#i-monitor"/></svg>';
@@ -1622,7 +1686,7 @@
       'Installer sans enregistrer'
     );
   }
-  window.__xpenRequestUpdate = requestUpdateInstall;
+  window.__strokRequestUpdate = requestUpdateInstall;
 
   function closeConfirm() {
     $('#confirmModal').hidden = true;
@@ -1720,7 +1784,7 @@
   }
 
   function docName(doc) {
-    return (doc.project.name || 'Sans titre').replace(/\.xpen$/i, '');
+    return (doc.project.name || 'Sans titre').replace(/\.(strok|xpen)$/i, '');
   }
 
   function renderTabs() {

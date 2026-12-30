@@ -1,5 +1,5 @@
 // Mises à jour : ce fichier ne fait rien dans un navigateur.
-// Dans l'application Rust (Tauri), il interroge GitHub et installe la nouvelle version.
+// Dans l'application Windows (Tauri), il interroge GitHub et installe la nouvelle version.
 (() => {
   'use strict';
 
@@ -50,7 +50,7 @@
   function install() {
     if (busy || !pending) return;
     // Demande confirmation si la toile n'est pas enregistrée (géré par app.js).
-    const ask = window.__xpenRequestUpdate;
+    const ask = window.__strokRequestUpdate;
     if (typeof ask === 'function') ask(startInstall);
     else startInstall();
   }
