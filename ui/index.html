@@ -34,28 +34,31 @@
   <!-- Écran d'accueil -->
   <section class="home" id="home" hidden>
     <aside class="home-side">
-      <div class="brand">
+      <div class="brand home-brand">
         <span class="brand-logo" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
         <span class="brand-text">XPen Studio<small>Dessin pour tablette</small></span>
       </div>
       <button class="home-new" id="newBtn">Nouveau fichier</button>
       <button class="home-open" id="openHomeBtn">Ouvrir</button>
-      <span class="home-sep"></span>
+      <span class="home-rule"></span>
       <nav class="home-nav">
-        <span class="home-nav-item active"><svg class="icon"><use href="#i-home"/></svg>Accueil</span>
+        <span class="home-nav-item active"><svg class="icon"><use href="#i-home"/></svg><span>Accueil</span></span>
       </nav>
       <div class="home-side-foot">
+        <span class="home-foot-note">Toiles enregistrées au format .xpen</span>
         <button class="btn update-btn" id="updateBtnHome" title="Vérifier les mises à jour" hidden>
           <svg class="icon"><use href="#i-refresh"/></svg><span id="updateLabelHome">Mises à jour</span>
         </button>
       </div>
     </aside>
     <main class="home-main">
-      <div class="home-head">
-        <h2>Récents</h2>
-        <span class="home-count" id="homeCount"></span>
+      <div class="home-wrap">
+        <div class="home-head">
+          <h2>Récents</h2>
+          <span class="home-count" id="homeCount"></span>
+        </div>
+        <div class="home-grid" id="homeRecent"></div>
       </div>
-      <div class="home-grid" id="homeRecent"></div>
     </main>
   </section>
 
