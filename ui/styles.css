@@ -179,6 +179,10 @@ button:disabled {
 }
 
 /* Bouton de mise à jour (visible seulement dans l'application) */
+.update-btn[hidden] {
+  display: none;
+}
+
 .update-btn {
   background: transparent;
   border: 1px solid var(--line);
