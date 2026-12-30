@@ -89,7 +89,7 @@ kbd{
   padding:clamp(40px,6vw,84px) clamp(16px,4vw,48px);
   overflow:hidden;
 }
-.hero-text{position:relative;z-index:2}
+.hero-text{position:relative;z-index:2;min-width:0}
 .badge{
   display:inline-block;
   padding:5px 12px;
@@ -148,7 +148,7 @@ kbd{
 .note{margin:14px 0 0;color:var(--muted);font-size:13.5px}
 
 /* Illustration */
-.hero-art{position:relative;z-index:1}
+.hero-art{position:relative;z-index:1;min-width:0;max-width:100%}
 .art-glow{
   position:absolute;
   inset:8% -12% -18% -8%;
@@ -178,7 +178,7 @@ kbd{
   color:#b9bec8;
 }
 .win-logo{display:flex}
-.win-menu{flex:1;white-space:nowrap;overflow:hidden;text-overflow:clip;opacity:.85}
+.win-menu{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:clip;opacity:.85}
 .win-ctl{display:flex;align-self:stretch}
 .win-ctl i{display:block;width:34px;border-left:1px solid #333;position:relative}
 .win-ctl i::before,.win-ctl i::after{content:"";position:absolute;left:50%;top:50%;background:#b9bec8}
@@ -382,7 +382,7 @@ kbd{
 .foot-links{display:flex;gap:18px}
 
 @media (max-width:900px){
-  .hero{grid-template-columns:1fr;padding-top:36px}
+  .hero{grid-template-columns:minmax(0,1fr);padding-top:36px}
   .win{transform:none}
   .hero-art:hover .win{transform:none}
   .win-body{grid-template-columns:34px minmax(0,1fr) 112px;min-height:260px}
