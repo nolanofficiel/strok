@@ -56,7 +56,52 @@
     texture:  { label: 'Texture',    key: 't', icon: 'i-texture' },
     airbrush: { label: 'Aérographe', key: 'a', icon: 'i-spray' },
     eraser:   { label: 'Gomme',      key: 'e', icon: 'i-eraser' },
+    blend:    { label: 'Mélangeur',  key: 'h', icon: 'i-smudge' },
+    fill:     { label: 'Remplir',    key: 'f', icon: 'i-fill' },
+    gradient: { label: 'Dégradé',    key: 'g', icon: 'i-gradient' },
+    shape:    { label: 'Formes',     key: 'u', icon: 'i-shape' },
+    select:   { label: 'Sélection',  key: 's', icon: 'i-select' },
     picker:   { label: 'Pipette',    key: 'i', icon: 'i-picker' },
+  };
+
+  // Modes de fusion des calques (comme dans Clip Studio Paint)
+  const BLEND_MODES = [
+    ['normal', 'Normal'],
+    ['multiply', 'Produit'],
+    ['screen', 'Écran'],
+    ['overlay', 'Superposition'],
+    ['softlight', 'Lumière douce'],
+    ['hardlight', 'Lumière forte'],
+    ['add', 'Ajouter'],
+    ['darken', 'Obscurcir'],
+    ['lighten', 'Éclaircir'],
+    ['colordodge', 'Densité couleur +'],
+    ['colorburn', 'Densité couleur -'],
+    ['difference', 'Différence'],
+    ['exclusion', 'Exclusion'],
+    ['hue', 'Teinte'],
+    ['saturation', 'Saturation'],
+    ['color', 'Couleur'],
+    ['luminosity', 'Luminosité'],
+  ];
+  const BLEND_OPS = {
+    normal: 'source-over',
+    multiply: 'multiply',
+    screen: 'screen',
+    overlay: 'overlay',
+    softlight: 'soft-light',
+    hardlight: 'hard-light',
+    add: 'lighter',
+    darken: 'darken',
+    lighten: 'lighten',
+    colordodge: 'color-dodge',
+    colorburn: 'color-burn',
+    difference: 'difference',
+    exclusion: 'exclusion',
+    hue: 'hue',
+    saturation: 'saturation',
+    color: 'color',
+    luminosity: 'luminosity',
   };
 
   // Pinceaux : chaque famille a plusieurs variantes
@@ -104,6 +149,23 @@
     eraser:        { group: 'eraser',   label: 'Gomme douce',       kind: 'round', spacing: 0.14, flow: 1,    soft: 0.3,  sizePressure: [0.35, 1], erase: true },
     eraser_hard:   { group: 'eraser',   label: 'Gomme dure',        kind: 'round', spacing: 0.12, flow: 1,    soft: 0,    sizePressure: [0.3, 1],  erase: true },
     eraser_soft:   { group: 'eraser',   label: 'Gomme floue',       kind: 'round', spacing: 0.15, flow: 1,    soft: 0.7,  sizePressure: [0.35, 1], erase: true },
+
+    smudge:        { group: 'blend',    label: 'Mélangeur',         kind: 'smudge', strength: 0.5, sizePressure: [0.5, 1] },
+    smudge_soft:   { group: 'blend',    label: 'Doigt doux',        kind: 'smudge', strength: 0.3, sizePressure: [0.5, 1] },
+    smudge_strong: { group: 'blend',    label: 'Étirer la couleur', kind: 'smudge', strength: 0.8, sizePressure: [0.5, 1] },
+
+    fill:          { group: 'fill',     label: 'Remplir (pot de peinture)', kind: 'fill' },
+
+    gradient_linear: { group: 'gradient', label: 'Dégradé linéaire', kind: 'gradient' },
+    gradient_radial: { group: 'gradient', label: 'Dégradé radial',   kind: 'gradient', radial: true },
+
+    shape_line:       { group: 'shape', label: 'Ligne droite',    kind: 'shape', shape: 'line' },
+    shape_rect:       { group: 'shape', label: 'Rectangle',       kind: 'shape', shape: 'rect' },
+    shape_rect_fill:  { group: 'shape', label: 'Rectangle plein', kind: 'shape', shape: 'rectfill' },
+    shape_ellipse:    { group: 'shape', label: 'Ellipse',         kind: 'shape', shape: 'ellipse' },
+    shape_ellipse_fill: { group: 'shape', label: 'Ellipse pleine', kind: 'shape', shape: 'ellipsefill' },
+
+    select_rect:   { group: 'select',   label: 'Sélection rectangle', kind: 'select' },
 
     picker:        { group: 'picker',   label: 'Pipette',           kind: 'picker' },
   };
@@ -155,10 +217,12 @@
     activeId: null,
     drawing: false,
     eraseMode: false,
+    selection: null,
   };
 
   let uid = 0;
   let stroke = null;
+  let selectDrag = null;
   let activePointerId = null;
   let lastPenTime = -1e9;
   let history = [];
@@ -262,6 +326,9 @@
       thumb,
       visible: true,
       opacity: 1,
+      blend: 'normal',
+      lockAlpha: false,
+      clip: false,
     };
   }
 
@@ -307,45 +374,95 @@
     });
   }
 
+  // Limite le dessin à la sélection en cours (rectangle).
+  function clipToSelection(ctx) {
+    const s = state.selection;
+    if (!s) return;
+    ctx.beginPath();
+    ctx.rect(s.x, s.y, s.w, s.h);
+    ctx.clip();
+  }
+
+  // Assemble les calques : modes de fusion, échelle de découpage, verrouillage
+  // des pixels transparents et trait en cours.
+  function compositeLayers(ctx) {
+    for (let i = 0; i < state.layers.length; i++) {
+      const layer = state.layers[i];
+      if (!layer.visible) continue;
+      const op = BLEND_OPS[layer.blend] || 'source-over';
+      const live = state.drawing && stroke && stroke.cfg && stroke.cfg.kind !== 'select' && layer.id === stroke.layerId && layer.id === state.activeId;
+      const base = i > 0 ? state.layers[i - 1] : null;
+      const clipped = !!(layer.clip && base);
+
+      if (!live && !clipped) {
+        ctx.globalAlpha = layer.opacity;
+        ctx.globalCompositeOperation = op;
+        ctx.drawImage(layer.canvas, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        continue;
+      }
+
+      xctx.setTransform(1, 0, 0, 1, 0, 0);
+      xctx.globalAlpha = 1;
+      xctx.globalCompositeOperation = 'source-over';
+      xctx.clearRect(0, 0, DW, DH);
+      xctx.drawImage(layer.canvas, 0, 0);
+
+      if (live) {
+        xctx.save();
+        xctx.globalAlpha = state.opacity;
+        if (state.eraseMode) {
+          xctx.globalCompositeOperation = 'destination-out';
+        } else {
+          xctx.globalCompositeOperation = layer.lockAlpha ? 'source-atop' : 'source-over';
+        }
+        clipToSelection(xctx);
+        xctx.drawImage(strokeCanvas, 0, 0);
+        xctx.restore();
+      }
+
+      if (clipped) {
+        xctx.globalAlpha = 1;
+        xctx.globalCompositeOperation = 'destination-in';
+        xctx.drawImage(base.canvas, 0, 0);
+      }
+
+      xctx.globalAlpha = 1;
+      xctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = layer.opacity;
+      ctx.globalCompositeOperation = op;
+      ctx.drawImage(scratch, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function drawSelectionOverlay(ctx) {
+    const s = state.selection;
+    if (!s || s.w < 1 || s.h < 1) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    const x = Math.round(s.x) + 0.5;
+    const y = Math.round(s.y) + 0.5;
+    ctx.strokeStyle = '#000000';
+    ctx.strokeRect(x, y, Math.round(s.w), Math.round(s.h));
+    ctx.lineDashOffset = 5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeRect(x, y, Math.round(s.w), Math.round(s.h));
+    ctx.restore();
+  }
+
   function render() {
     vctx.setTransform(1, 0, 0, 1, 0, 0);
     vctx.globalAlpha = 1;
     vctx.globalCompositeOperation = 'source-over';
     vctx.fillStyle = '#ffffff';
     vctx.fillRect(0, 0, DW, DH);
-
-    for (const layer of state.layers) {
-      if (!layer.visible) continue;
-      const live = state.drawing && stroke && layer.id === stroke.layerId && layer.id === state.activeId;
-
-      if (live && state.eraseMode) {
-        // Copie du calque, gomme appliquée en direct dessus
-        xctx.setTransform(1, 0, 0, 1, 0, 0);
-        xctx.globalAlpha = 1;
-        xctx.globalCompositeOperation = 'source-over';
-        xctx.clearRect(0, 0, DW, DH);
-        xctx.drawImage(layer.canvas, 0, 0);
-        xctx.globalAlpha = state.opacity;
-        xctx.globalCompositeOperation = 'destination-out';
-        xctx.drawImage(strokeCanvas, 0, 0);
-        xctx.globalAlpha = 1;
-        xctx.globalCompositeOperation = 'source-over';
-
-        vctx.globalAlpha = layer.opacity;
-        vctx.drawImage(scratch, 0, 0);
-        vctx.globalAlpha = 1;
-      } else if (live) {
-        vctx.globalAlpha = layer.opacity;
-        vctx.drawImage(layer.canvas, 0, 0);
-        vctx.globalAlpha = layer.opacity * state.opacity;
-        vctx.drawImage(strokeCanvas, 0, 0);
-        vctx.globalAlpha = 1;
-      } else {
-        vctx.globalAlpha = layer.opacity;
-        vctx.drawImage(layer.canvas, 0, 0);
-        vctx.globalAlpha = 1;
-      }
-    }
+    compositeLayers(vctx);
+    drawSelectionOverlay(vctx);
   }
 
   /* ============================================================
@@ -522,6 +639,20 @@
     state.drawing = true;
     state.eraseMode = !!cfg.erase;
 
+    if (cfg.kind === 'smudge') {
+      // Mélangeur : le calque est modifié pendant le geste. L'image de départ sert à annuler.
+      stroke = {
+        cfg,
+        layerId: layer.id,
+        px: pt.x,
+        py: pt.y,
+        before: layer.ctx.getImageData(0, 0, DW, DH),
+      };
+      updatePressure(pt.p);
+      requestRender();
+      return;
+    }
+
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.globalCompositeOperation = 'source-over';
     sctx.globalAlpha = 1;
@@ -544,14 +675,126 @@
       len: 0,
     };
 
-    stamp(pt.x, pt.y, pt.p, cfg);
+    if (cfg.kind === 'shape') drawShape(stroke, pt.x, pt.y);
+    else if (cfg.kind === 'gradient') drawGradient(stroke, pt.x, pt.y);
+    else stamp(pt.x, pt.y, pt.p, cfg);
     updatePressure(pt.p);
+    requestRender();
+  }
+
+  // Formes (ligne, rectangle, ellipse) : dessinées dans le tampon de trait.
+  function drawShape(s, x, y) {
+    sctx.clearRect(0, 0, DW, DH);
+    sctx.save();
+    clipToSelection(sctx);
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.globalAlpha = 1;
+    sctx.strokeStyle = s.color;
+    sctx.fillStyle = s.color;
+    sctx.lineWidth = Math.max(1, state.size);
+    sctx.lineCap = 'round';
+    sctx.lineJoin = 'round';
+    const x0 = s.sx;
+    const y0 = s.sy;
+    const rx = Math.min(x0, x);
+    const ry = Math.min(y0, y);
+    const rw = Math.abs(x - x0);
+    const rh = Math.abs(y - y0);
+    const shape = s.cfg.shape;
+    if (shape === 'line') {
+      sctx.beginPath();
+      sctx.moveTo(x0, y0);
+      sctx.lineTo(x, y);
+      sctx.stroke();
+    } else if (shape === 'rect') {
+      sctx.strokeRect(rx, ry, rw, rh);
+    } else if (shape === 'rectfill') {
+      sctx.fillRect(rx, ry, rw, rh);
+    } else if (shape === 'ellipse' || shape === 'ellipsefill') {
+      sctx.beginPath();
+      sctx.ellipse(rx + rw / 2, ry + rh / 2, rw / 2, rh / 2, 0, 0, Math.PI * 2);
+      if (shape === 'ellipse') sctx.stroke();
+      else sctx.fill();
+    }
+    sctx.restore();
+  }
+
+  // Dégradé linéaire ou radial, de la couleur principale vers la couleur secondaire.
+  function drawGradient(s, x, y) {
+    sctx.clearRect(0, 0, DW, DH);
+    sctx.save();
+    clipToSelection(sctx);
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.globalAlpha = 1;
+    const x0 = s.sx;
+    const y0 = s.sy;
+    let g;
+    if (s.cfg.radial) {
+      const d = Math.max(1, Math.hypot(x - x0, y - y0));
+      g = sctx.createRadialGradient(x0, y0, 0, x0, y0, d);
+    } else {
+      g = sctx.createLinearGradient(x0, y0, x, y);
+    }
+    g.addColorStop(0, state.color);
+    g.addColorStop(1, state.color2);
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, DW, DH);
+    sctx.restore();
+  }
+
+  // Mélangeur : étire et mélange les couleurs du calque autour du stylet.
+  function smudgeTo(s, x, y) {
+    const layer = getLayer(s.layerId);
+    if (!layer) return;
+    const dx = x - s.px;
+    const dy = y - s.py;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.05) return;
+    const r = Math.max(1, state.size / 2);
+    const strength = Math.min(1, Math.max(0.02, (s.cfg.strength || 0.5) * state.opacity));
+    const steps = Math.max(1, Math.min(24, Math.ceil(dist / Math.max(1, r * 0.35))));
+    const ox = dx / steps;
+    const oy = dy / steps;
+    const ctx = layer.ctx;
+    for (let i = 1; i <= steps; i++) {
+      const cx = s.px + ox * i;
+      const cy = s.py + oy * i;
+      ctx.save();
+      clipToSelection(ctx);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.globalAlpha = strength;
+      ctx.drawImage(layer.canvas, ox, oy);
+      ctx.restore();
+    }
+    s.px = x;
+    s.py = y;
     requestRender();
   }
 
   function extendTo(tx, ty, p, smooth) {
     const s = stroke;
     if (!s) return;
+
+    if (s.cfg.kind === 'shape') {
+      s.px = tx;
+      s.py = ty;
+      s.pp = p;
+      drawShape(s, tx, ty);
+      return;
+    }
+    if (s.cfg.kind === 'gradient') {
+      s.px = tx;
+      s.py = ty;
+      s.pp = p;
+      drawGradient(s, tx, ty);
+      return;
+    }
+    if (s.cfg.kind === 'smudge') {
+      smudgeTo(s, tx, ty);
+      return;
+    }
 
     let nx = tx;
     let ny = ty;
@@ -611,15 +854,21 @@
     const layer = getLayer(s.layerId);
     if (layer) {
       const ctx = layer.ctx;
-      ctx.save();
-      ctx.globalAlpha = state.opacity;
-      ctx.globalCompositeOperation = s.cfg.erase ? 'destination-out' : 'source-over';
-      ctx.drawImage(strokeCanvas, 0, 0);
-      ctx.restore();
+      if (s.cfg.kind !== 'smudge') {
+        ctx.save();
+        clipToSelection(ctx);
+        ctx.globalAlpha = state.opacity;
+        if (s.cfg.erase) ctx.globalCompositeOperation = 'destination-out';
+        else ctx.globalCompositeOperation = layer.lockAlpha ? 'source-atop' : 'source-over';
+        ctx.drawImage(strokeCanvas, 0, 0);
+        ctx.restore();
+      }
 
       updateThumb(layer);
       const after = ctx.getImageData(0, 0, DW, DH);
-      pushHistory({ type: 'pixel', layerId: layer.id, after });
+      const entry = { type: 'pixel', layerId: layer.id, after };
+      if (s.before) entry.before = s.before;
+      pushHistory(entry);
     }
 
     sctx.clearRect(0, 0, DW, DH);
@@ -628,7 +877,7 @@
     state.eraseMode = false;
     updatePressure(0);
 
-    if (!s.cfg.erase) addRecent(state.color);
+    if (BRUSH_KINDS.includes(s.cfg.kind) && !s.cfg.erase) addRecent(state.color);
     updateHistoryButtons();
     requestRender();
   }
@@ -664,6 +913,16 @@
       pickColor(e);
       return;
     }
+    if (cfg.kind === 'select') {
+      e.preventDefault();
+      beginSelectDrag(e);
+      return;
+    }
+    if (cfg.kind === 'fill') {
+      e.preventDefault();
+      applyFill(e);
+      return;
+    }
 
     if (!activeLayer()) return;
     e.preventDefault();
@@ -691,6 +950,13 @@
 
     if (e.pointerType === 'pen' && !state.drawing) {
       updatePressure(e.pressure > 0 ? Math.min(1, Math.max(0.02, e.pressure)) : 0);
+    }
+
+    if (selectDrag && e.pointerId === activePointerId) {
+      e.preventDefault();
+      const pt = pointFromEvent(e);
+      updateSelectDrag(pt);
+      return;
     }
 
     if (!state.drawing || e.pointerId !== activePointerId || !stroke) return;
@@ -730,6 +996,13 @@
       } catch (_) { /* ignore */ }
       return;
     }
+    if (selectDrag && e.pointerId === activePointerId) {
+      try {
+        view.releasePointerCapture(e.pointerId);
+      } catch (_) { /* ignore */ }
+      endSelectDrag();
+      return;
+    }
     if (!state.drawing || e.pointerId !== activePointerId || !stroke) return;
     const pt = pointFromEvent(e);
     // Termine la ligne exactement sous le stylet (le lissage crée un léger retard)
@@ -752,7 +1025,7 @@
 
   function updateCursor(e) {
     if (e.pointerType === 'touch') return;
-    if (TOOLS[state.tool].kind === 'picker') {
+    if (!BRUSH_KINDS.includes(TOOLS[state.tool].kind)) {
       ring.style.display = 'none';
       return;
     }
@@ -841,11 +1114,15 @@
       const layer = getLayer(entry.layerId);
       if (layer) {
         let snap = null;
-        for (let j = hIndex; j >= 0; j--) {
-          const x = history[j];
-          if (x.type === 'pixel' && x.layerId === entry.layerId) {
-            snap = x.after;
-            break;
+        if (entry.before) {
+          snap = entry.before;
+        } else {
+          for (let j = hIndex; j >= 0; j--) {
+            const x = history[j];
+            if (x.type === 'pixel' && x.layerId === entry.layerId) {
+              snap = x.after;
+              break;
+            }
           }
         }
         applySnapshot(layer, snap);
@@ -920,9 +1197,138 @@
     if (state.drawing) return;
     const layer = activeLayer();
     if (!layer) return;
-    layer.ctx.clearRect(0, 0, DW, DH);
+    const before = layer.ctx.getImageData(0, 0, DW, DH);
+    const sel = state.selection;
+    if (sel) layer.ctx.clearRect(sel.x, sel.y, sel.w, sel.h);
+    else layer.ctx.clearRect(0, 0, DW, DH);
     updateThumb(layer);
-    pushHistory({ type: 'pixel', layerId: layer.id, after: null });
+    pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DW, DH), before });
+    render();
+  }
+
+  /* ============================================================
+     Sélection, remplissage
+     ============================================================ */
+  function selectAll() {
+    if (state.drawing) return;
+    state.selection = { x: 0, y: 0, w: DW, h: DH };
+    requestRender();
+  }
+
+  function clearSelection() {
+    if (state.drawing) return;
+    if (!state.selection) return;
+    state.selection = null;
+    requestRender();
+  }
+
+  function beginSelectDrag(e) {
+    if (state.drawing) return;
+    const pt = pointFromEvent(e);
+    activePointerId = e.pointerId;
+    try {
+      view.setPointerCapture(e.pointerId);
+    } catch (_) { /* ignore */ }
+    state.drawing = true;
+    state.eraseMode = false;
+    selectDrag = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    state.selection = null;
+    requestRender();
+  }
+
+  function updateSelectDrag(pt) {
+    if (!selectDrag) return;
+    selectDrag.x1 = pt.x;
+    selectDrag.y1 = pt.y;
+    const x = Math.max(0, Math.min(selectDrag.x0, selectDrag.x1));
+    const y = Math.max(0, Math.min(selectDrag.y0, selectDrag.y1));
+    const w = Math.min(DW, Math.max(selectDrag.x0, selectDrag.x1)) - x;
+    const h = Math.min(DH, Math.max(selectDrag.y0, selectDrag.y1)) - y;
+    state.selection = w >= 2 && h >= 2 ? { x, y, w, h } : null;
+    requestRender();
+  }
+
+  function endSelectDrag() {
+    selectDrag = null;
+    state.drawing = false;
+    activePointerId = null;
+    updateHistoryButtons();
+    requestRender();
+  }
+
+  // Pot de peinture : remplit la zone continue de même couleur (dans la sélection si elle existe).
+  function applyFill(e) {
+    if (state.drawing) return;
+    const layer = activeLayer();
+    if (!layer) return;
+    const r = view.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * DW);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * DH);
+    if (x < 0 || y < 0 || x >= DW || y >= DH) return;
+    if (!layer.visible) {
+      layer.visible = true;
+      refreshLayers();
+    }
+    const sel = state.selection;
+    const bx0 = sel ? Math.max(0, Math.floor(sel.x)) : 0;
+    const by0 = sel ? Math.max(0, Math.floor(sel.y)) : 0;
+    const bx1 = sel ? Math.min(DW, Math.ceil(sel.x + sel.w)) : DW;
+    const by1 = sel ? Math.min(DH, Math.ceil(sel.y + sel.h)) : DH;
+    if (x < bx0 || x >= bx1 || y < by0 || y >= by1) {
+      toast('Cliquez dans la sélection pour remplir');
+      return;
+    }
+    const ctx = layer.ctx;
+    const before = ctx.getImageData(0, 0, DW, DH);
+    const img = ctx.getImageData(0, 0, DW, DH);
+    const data = img.data;
+    const fill = hexToRgb(state.color);
+    const start = (y * DW + x) * 4;
+    const tr = data[start];
+    const tg = data[start + 1];
+    const tb = data[start + 2];
+    const ta = data[start + 3];
+    const tol = 32;
+    // Le pixel cliqué a déjà la couleur de remplissage : rien à faire.
+    if (ta >= 255 - tol && Math.abs(fill[0] - tr) <= tol && Math.abs(fill[1] - tg) <= tol && Math.abs(fill[2] - tb) <= tol) return;
+    const near = (i) => ta === 0
+      ? data[i + 3] <= tol
+      : data[i + 3] >= ta - tol && Math.abs(data[i] - tr) <= tol && Math.abs(data[i + 1] - tg) <= tol && Math.abs(data[i + 2] - tb) <= tol;
+    if (!near(start)) return;
+    const stack = [[x, y]];
+    while (stack.length) {
+      const px = stack[stack.length - 1][0];
+      const py = stack.pop()[1];
+      if (!near((py * DW + px) * 4)) continue;
+      let lx = px;
+      let rx = px;
+      while (lx > bx0 && near((py * DW + lx - 1) * 4)) lx--;
+      while (rx < bx1 - 1 && near((py * DW + rx + 1) * 4)) rx++;
+      for (let sx = lx; sx <= rx; sx++) {
+        const k = (py * DW + sx) * 4;
+        data[k] = fill[0];
+        data[k + 1] = fill[1];
+        data[k + 2] = fill[2];
+        data[k + 3] = 255;
+      }
+      for (const ny of [py - 1, py + 1]) {
+        if (ny < by0 || ny >= by1) continue;
+        let inRun = false;
+        for (let sx = lx; sx <= rx; sx++) {
+          if (near((ny * DW + sx) * 4)) {
+            if (!inRun) {
+              stack.push([sx, ny]);
+              inRun = true;
+            }
+          } else {
+            inRun = false;
+          }
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    updateThumb(layer);
+    pushHistory({ type: 'pixel', layerId: layer.id, after: ctx.getImageData(0, 0, DW, DH), before });
     render();
   }
 
@@ -971,7 +1377,33 @@
       name.className = 'name';
       name.textContent = layer.name;
 
-      row.append(eye, thumb, name);
+      const lockBtn = document.createElement('button');
+      lockBtn.type = 'button';
+      lockBtn.className = 'ltag' + (layer.lockAlpha ? ' on' : '');
+      lockBtn.textContent = 'α';
+      lockBtn.title = 'Verrouiller les pixels transparents';
+      lockBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        layer.lockAlpha = !layer.lockAlpha;
+        setModified(true);
+        refreshLayers();
+        render();
+      });
+
+      const clipBtn = document.createElement('button');
+      clipBtn.type = 'button';
+      clipBtn.className = 'ltag' + (layer.clip ? ' on' : '');
+      clipBtn.textContent = '↓';
+      clipBtn.title = 'Échelle de découpage : découpe ce calque sur celui du dessous';
+      clipBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        layer.clip = !layer.clip;
+        setModified(true);
+        refreshLayers();
+        render();
+      });
+
+      row.append(eye, thumb, name, lockBtn, clipBtn);
       row.addEventListener('click', () => {
         state.activeId = layer.id;
         refreshLayers();
@@ -988,6 +1420,8 @@
     slider.value = op;
     $('#layerOpacityVal').textContent = op + ' %';
     setSliderFill(slider);
+    const blendSel = $('#blendSelect');
+    if (blendSel) blendSel.value = active && BLEND_OPS[active.blend] ? active.blend : 'normal';
   }
 
   /* ============================================================
@@ -1300,8 +1734,9 @@
       b.classList.toggle('active', b.dataset.tool === group);
     });
     renderSubPanel(group);
-    view.style.cursor = cfg.kind === 'picker' ? 'crosshair' : 'none';
-    if (cfg.kind === 'picker') ring.style.display = 'none';
+    const brushKind = BRUSH_KINDS.includes(cfg.kind);
+    view.style.cursor = brushKind ? 'none' : 'crosshair';
+    if (!brushKind) ring.style.display = 'none';
     saveSettings();
   }
 
@@ -1320,6 +1755,52 @@
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     if (cfg.kind === 'picker') return;
+    if (!BRUSH_KINDS.includes(cfg.kind)) {
+      // Aperçu simple pour les outils qui ne sont pas des pinceaux.
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const yc = h / 2;
+      if (cfg.kind === 'fill') {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.3, yc + 6);
+        ctx.quadraticCurveTo(w * 0.3, yc - 6, w * 0.42, yc - 6);
+        ctx.lineTo(w * 0.6, yc + 6);
+        ctx.lineTo(w * 0.46, yc + 9);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(w * 0.72, yc + 4, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (cfg.kind === 'gradient') {
+        const g = ctx.createLinearGradient(w * 0.18, 0, w * 0.82, 0);
+        g.addColorStop(0, '#e2e8f0');
+        g.addColorStop(1, 'rgba(226,232,240,0.05)');
+        ctx.fillStyle = g;
+        ctx.fillRect(w * 0.18, yc - 6, w * 0.64, 12);
+        ctx.strokeRect(w * 0.18, yc - 6, w * 0.64, 12);
+      } else if (cfg.kind === 'shape') {
+        ctx.strokeRect(w * 0.2, yc - 7, w * 0.24, 14);
+        ctx.beginPath();
+        ctx.ellipse(w * 0.68, yc, w * 0.16, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (cfg.kind === 'smudge') {
+        ctx.globalAlpha = 0.75;
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath();
+          ctx.arc(w * 0.24 + i * w * 0.13, yc + Math.sin(i) * 2, 5 - i * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cfg.kind === 'select') {
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(w * 0.2, yc - 8, w * 0.6, 16);
+      }
+      ctx.restore();
+      return;
+    }
     const prevStroke = stroke;
     const prevSize = state.size;
     const big = cfg.kind === 'water' || cfg.kind === 'spray' || cfg.kind === 'bristle';
@@ -1430,12 +1911,9 @@
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, DW, DH);
-    for (const layer of state.layers) {
-      if (!layer.visible) continue;
-      ctx.globalAlpha = layer.opacity;
-      ctx.drawImage(layer.canvas, 0, 0);
-    }
+    compositeLayers(ctx);
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
 
     out.toBlob((blob) => {
       if (!blob) return;
@@ -1818,7 +2296,7 @@
      ============================================================ */
   const PROJECT_MAGIC = [0x53, 0x54, 0x52, 0x4f]; // "STRO"
   const LEGACY_MAGIC = [0x58, 0x50, 0x45, 0x4e]; // "XPEN" (anciennes toiles)
-  const PROJECT_VERSION = 1;
+  const PROJECT_VERSION = 2;
   const RECENT_FILES_KEY = 'xpen-studio-recents-v1';
   let project = null; // raccourci vers le projet de l'onglet actif : { path, name, modified }
   let docs = []; // toiles ouvertes (onglets)
@@ -1959,11 +2437,13 @@
       chunks.push(new Uint8Array(lenArr.buffer));
       chunks.push(name.subarray(0, lenArr[0]));
 
-      // visibilité (1 octet) + opacité (f32) = 5 octets
-      const meta = new Uint8Array(5);
+      // visibilité (1 octet) + opacité (f32) + options (1 octet) + mode de fusion (1 octet)
+      const meta = new Uint8Array(7);
       const mv = new DataView(meta.buffer);
       mv.setUint8(0, layer.visible ? 1 : 0);
       mv.setFloat32(1, layer.opacity, true);
+      mv.setUint8(5, (layer.lockAlpha ? 1 : 0) | (layer.clip ? 2 : 0));
+      mv.setUint8(6, Math.max(0, BLEND_MODES.findIndex((b) => b[0] === (layer.blend || 'normal'))));
       chunks.push(meta);
 
       const png = await canvasToPngBytes(layer.canvas);
@@ -1992,7 +2472,7 @@
     const isLegacy = magic[0] === LEGACY_MAGIC[0] && magic[1] === LEGACY_MAGIC[1] && magic[2] === LEGACY_MAGIC[2] && magic[3] === LEGACY_MAGIC[3];
     if (!isStrok && !isLegacy) throw new Error('ce fichier n’est pas une toile .strok');
     const version = dv.getUint32(4, true);
-    if (version !== PROJECT_VERSION) {
+    if (version !== 1 && version !== PROJECT_VERSION) {
       throw new Error('version de format non prise en charge (' + version + ')');
     }
     const w = dv.getUint32(8, true);
@@ -2018,6 +2498,16 @@
       off += 1;
       const opacity = dv.getFloat32(off, true);
       off += 4;
+      let flags = 0;
+      let blendId = 'normal';
+      if (version >= 2) {
+        if (off + 2 > buf.byteLength) throw new Error('fichier incomplet');
+        flags = dv.getUint8(off);
+        const bi = dv.getUint8(off + 1);
+        off += 2;
+        if (BLEND_MODES[bi]) blendId = BLEND_MODES[bi][0];
+      }
+      if (off + 4 > buf.byteLength) throw new Error('fichier incomplet');
       const pngLen = dv.getUint32(off, true);
       off += 4;
       if (off + pngLen > buf.byteLength) throw new Error('fichier incomplet');
@@ -2035,6 +2525,9 @@
       if (bitmap.close) bitmap.close();
       layer.visible = visible;
       layer.opacity = Math.min(1, Math.max(0, Number.isFinite(opacity) ? opacity : 1));
+      layer.lockAlpha = !!(flags & 1);
+      layer.clip = !!(flags & 2);
+      if (BLEND_OPS[blendId]) layer.blend = blendId;
       updateThumb(layer);
       layers.push(layer);
     }
@@ -2593,6 +3086,8 @@
     stroke = null;
     state.drawing = false;
     state.eraseMode = false;
+    state.selection = null;
+    selectDrag = null;
     viewState.zoom = doc.view.zoom;
     viewState.panX = doc.view.panX;
     viewState.panY = doc.view.panY;
@@ -2706,6 +3201,8 @@
     hIndex = -1;
     stroke = null;
     state.drawing = false;
+    state.selection = null;
+    selectDrag = null;
     renderTabs();
     showHome();
   }
@@ -2752,6 +3249,24 @@
     const layer = activeLayer();
     if (!layer || state.drawing) return;
     layer.visible = !layer.visible;
+    setModified(true);
+    refreshLayers();
+    render();
+  }
+
+  function toggleActiveLayerLock() {
+    const layer = activeLayer();
+    if (!layer || state.drawing) return;
+    layer.lockAlpha = !layer.lockAlpha;
+    setModified(true);
+    refreshLayers();
+    render();
+  }
+
+  function toggleActiveLayerClip() {
+    const layer = activeLayer();
+    if (!layer || state.drawing) return;
+    layer.clip = !layer.clip;
     setModified(true);
     refreshLayers();
     render();
@@ -2860,6 +3375,8 @@
           { label: 'Nouveau calque', run: addLayer, enabled: () => hasDoc() && state.layers.length < MAX_LAYERS },
           { label: 'Supprimer le calque', run: deleteActiveLayer, enabled: () => hasDoc() && state.layers.length > 1 },
           { label: 'Afficher / masquer le calque', run: toggleActiveLayerVisibility, enabled: hasDoc },
+          { label: 'Verrouiller les pixels transparents', check: () => !!(activeLayer() && activeLayer().lockAlpha), run: toggleActiveLayerLock, enabled: hasDoc },
+          { label: 'Échelle de découpage', check: () => !!(activeLayer() && activeLayer().clip), run: toggleActiveLayerClip, enabled: hasDoc },
         ],
       },
       {
@@ -2871,9 +3388,10 @@
       {
         label: 'Sélection',
         items: () => [
-          { label: 'Aucune sélection', enabled: () => false },
+          { label: 'Tout sélectionner', shortcut: 'Ctrl+A', run: selectAll, enabled: hasDoc },
+          { label: 'Aucune sélection', shortcut: 'Ctrl+D', run: clearSelection, enabled: () => hasDoc() && !!state.selection },
           { sep: true },
-          { label: 'Tout sélectionner (bientôt)', enabled: () => false },
+          { label: 'Effacer la sélection', shortcut: 'Suppr', run: clearActiveLayer, enabled: () => hasDoc() && !!state.selection },
         ],
       },
       {
@@ -3439,6 +3957,16 @@
       exportPNG();
       return;
     }
+    if (mod && key === 'a' && !typing) {
+      e.preventDefault();
+      selectAll();
+      return;
+    }
+    if (mod && key === 'd' && !typing) {
+      e.preventDefault();
+      clearSelection();
+      return;
+    }
     if (mod && (key === '=' || key === '+')) {
       e.preventDefault();
       zoomCenter(1.25);
@@ -3619,6 +4147,14 @@
       setModified(true);
       $('#layerOpacityVal').textContent = lop.value + ' %';
       setSliderFill(lop);
+      render();
+    });
+    const bsel = $('#blendSelect');
+    if (bsel) bsel.addEventListener('change', () => {
+      const layer = activeLayer();
+      if (!layer) return;
+      layer.blend = BLEND_OPS[bsel.value] ? bsel.value : 'normal';
+      setModified(true);
       render();
     });
 
@@ -3816,10 +4352,23 @@
     refresh();
   }
 
+  function populateBlendSelect() {
+    const sel = $('#blendSelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    for (const [id, label] of BLEND_MODES) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = label;
+      sel.appendChild(o);
+    }
+  }
+
   function init() {
     loadPacks();
     loadSettings();
     renderRail();
+    populateBlendSelect();
     placeColorDock();
     const dockMq = window.matchMedia('(max-width: 680px)');
     if (dockMq.addEventListener) dockMq.addEventListener('change', placeColorDock);
