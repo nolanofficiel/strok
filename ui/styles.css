@@ -2736,3 +2736,9 @@ body {
   width: 176px;
   height: 176px;
 }
+
+/* Interface dézoomée à 90 % : elle tient mieux sur l'écran et laisse plus de place à la toile.
+   Le zoom est posé sur <html> pour que la fenêtre reste entièrement remplie. */
+html {
+  zoom: 0.9;
+}
