@@ -509,8 +509,88 @@ fn open_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/* ============================================================
+   Statut Discord (« Rich Presence »)
+   ============================================================ */
+
+/// Identifiant de l'application Discord « Strok » (Portail des développeurs).
+const DISCORD_CLIENT_ID: &str = "1588270120436764928";
+
+/// Se connecte au premier canal Discord disponible (`discord-ipc-0` à `9`).
+#[cfg(windows)]
+fn discord_connect() -> Option<File> {
+    (0..10).find_map(|i| {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(format!(r"\\.\pipe\discord-ipc-{i}"))
+            .ok()
+    })
+}
+
+/// Envoie un message au format IPC Discord : code u32, taille u32, texte JSON.
+#[cfg(windows)]
+fn discord_send(pipe: &mut File, opcode: u32, json: &str) -> std::io::Result<()> {
+    let mut frame = Vec::with_capacity(8 + json.len());
+    frame.extend_from_slice(&opcode.to_le_bytes());
+    frame.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    frame.extend_from_slice(json.as_bytes());
+    pipe.write_all(&frame)?;
+    pipe.flush()
+}
+
+/// Lit un message IPC Discord.
+#[cfg(windows)]
+fn discord_read(pipe: &mut File) -> std::io::Result<(u32, String)> {
+    let mut header = [0u8; 8];
+    pipe.read_exact(&mut header)?;
+    let opcode = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
+    let len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
+    let mut body = vec![0u8; len.min(1 << 20)];
+    pipe.read_exact(&mut body)?;
+    Ok((opcode, String::from_utf8_lossy(&body).into_owned()))
+}
+
+/// Affiche « En train de dessiner » sur le profil Discord tant que Strok est ouvert.
+/// Discord doit être lancé ; sinon la connexion est retentée toutes les 15 s.
+fn start_discord_presence() {
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let start_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        loop {
+            if let Some(mut pipe) = discord_connect() {
+                // Poignée de main (opcode 0), puis réponse READY de Discord.
+                let handshake = format!(r#"{{"v":1,"client_id":"{DISCORD_CLIENT_ID}"}}"#);
+                let ready = discord_send(&mut pipe, 0, &handshake)
+                    .and_then(|_| discord_read(&mut pipe))
+                    .is_ok();
+                if ready {
+                    let activity = format!(
+                        r#"{{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":{{"details":"En train de dessiner","timestamps":{{"start":{start_ms}}},"instance":false}}}},"nonce":"strok"}}"#,
+                        std::process::id()
+                    );
+                    if discord_send(&mut pipe, 1, &activity).is_ok() {
+                        // Reste connecté et répond aux pings jusqu'à la fermeture de Discord.
+                        while let Ok((op, _)) = discord_read(&mut pipe) {
+                            if op == 3 && discord_send(&mut pipe, 4, "{}").is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_secs(15));
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    start_discord_presence();
     tauri::Builder::default()
         .setup(|app| {
             if let Some(win) = app.get_webview_window("main") {
