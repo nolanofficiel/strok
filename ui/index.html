@@ -38,6 +38,10 @@
     <symbol id="i-gradient" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l10-6"/></symbol>
     <symbol id="i-shape" viewBox="0 0 24 24"><rect x="3" y="12" width="9" height="9" rx="1"/><circle cx="16.5" cy="7.5" r="4.5"/></symbol>
     <symbol id="i-smudge" viewBox="0 0 24 24"><path d="M3 17c3-8 7-8 10-3s7 5 8-3"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/></symbol>
+    <symbol id="i-resize" viewBox="0 0 24 24"><path d="M4 4h6"/><path d="M4 4v6"/><path d="M20 20h-6"/><path d="M20 20v-6"/><path d="m4 4 16 16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   </svg>
 
   <!-- Barre de titre : menus + boutons de fenêtre Windows -->
@@ -174,6 +178,19 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
           <div class="paper-wrap" id="paperWrap">
             <canvas id="view"></canvas>
             <div id="cursorRing"></div>
+          </div>
+          <!-- Barre flottante de la sélection -->
+          <div class="sel-bar" id="selBar" hidden>
+            <div class="sel-group" id="selActions">
+              <button type="button" class="sel-btn" id="selMove" title="Déplacer la sélection : glissez dans la sélection"><svg class="icon"><use href="#i-move"/></svg><span>Déplacer</span></button>
+              <button type="button" class="sel-btn" id="selResize" title="Redimensionner la sélection : tirez les poignées"><svg class="icon"><use href="#i-resize"/></svg><span>Redimensionner</span></button>
+              <button type="button" class="sel-btn danger" id="selDelete" title="Supprimer le contenu de la sélection"><svg class="icon"><use href="#i-trash"/></svg><span>Supprimer</span></button>
+              <button type="button" class="sel-btn" id="selClear" title="Désélectionner (Ctrl+D)"><svg class="icon"><use href="#i-x"/></svg><span>Désélectionner</span></button>
+            </div>
+            <div class="sel-group" id="selConfirm" hidden>
+              <button type="button" class="sel-btn primary" id="selOk" title="Valider (Entrée)"><svg class="icon"><use href="#i-check"/></svg><span>Valider</span></button>
+              <button type="button" class="sel-btn" id="selCancel" title="Annuler (Échap)"><svg class="icon"><use href="#i-x"/></svg><span>Annuler</span></button>
+            </div>
           </div>
         </section>
       </div>

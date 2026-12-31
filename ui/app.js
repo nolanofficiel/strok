@@ -223,6 +223,8 @@
   let uid = 0;
   let stroke = null;
   let selectDrag = null;
+  let selTransform = null; // déplacement / redimensionnement du contenu de la sélection
+  let selDrag = null;
   let activePointerId = null;
   let lastPenTime = -1e9;
   let history = [];
@@ -438,6 +440,47 @@
     }
   }
 
+  const SEL_CURSORS = {
+    nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
+    n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+  };
+
+  function selHandlePoints(r) {
+    const mx = r.x + r.w / 2;
+    const my = r.y + r.h / 2;
+    return [
+      ['nw', r.x, r.y], ['n', mx, r.y], ['ne', r.x + r.w, r.y],
+      ['e', r.x + r.w, my], ['se', r.x + r.w, r.y + r.h], ['s', mx, r.y + r.h],
+      ['sw', r.x, r.y + r.h], ['w', r.x, my],
+    ];
+  }
+
+  // Taille d'un pixel écran exprimée dans les coordonnées de la toile.
+  function selUiUnit() {
+    const sc = (viewState.fitScale || 0.5) * (viewState.zoom || 1);
+    return 1 / Math.max(0.04, sc);
+  }
+
+  function selHandleAt(x, y) {
+    const t = selTransform;
+    if (!t || t.mode !== 'resize') return null;
+    const tol = 11 * selUiUnit();
+    for (const [name, hx, hy] of selHandlePoints(t.rect)) {
+      if (Math.abs(x - hx) <= tol && Math.abs(y - hy) <= tol) return name;
+    }
+    return null;
+  }
+
+  // Pixels sélectionnés en cours de déplacement ou de redimensionnement.
+  function drawFloatingSelection(ctx) {
+    const t = selTransform;
+    if (!t) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(t.src, 0, 0, t.src.width, t.src.height, t.rect.x, t.rect.y, t.rect.w, t.rect.h);
+    ctx.restore();
+  }
+
   function drawSelectionOverlay(ctx) {
     const s = state.selection;
     if (!s || s.w < 1 || s.h < 1) return;
@@ -452,6 +495,18 @@
     ctx.lineDashOffset = 5;
     ctx.strokeStyle = '#ffffff';
     ctx.strokeRect(x, y, Math.round(s.w), Math.round(s.h));
+    if (selTransform && selTransform.mode === 'resize') {
+      const u = selUiUnit();
+      const hs = 8 * u;
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1.5 * u;
+      for (const [, hx, hy] of selHandlePoints(selTransform.rect)) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+        ctx.strokeStyle = '#1f2937';
+        ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+      }
+    }
     ctx.restore();
   }
 
@@ -462,6 +517,7 @@
     vctx.fillStyle = '#ffffff';
     vctx.fillRect(0, 0, DW, DH);
     compositeLayers(vctx);
+    drawFloatingSelection(vctx);
     drawSelectionOverlay(vctx);
   }
 
@@ -915,7 +971,8 @@
     }
     if (cfg.kind === 'select') {
       e.preventDefault();
-      beginSelectDrag(e);
+      if (selTransform) handleTransformDown(e);
+      else beginSelectDrag(e);
       return;
     }
     if (cfg.kind === 'fill') {
@@ -947,11 +1004,18 @@
     }
 
     updateCursor(e);
+    if (selTransform && !state.drawing) updateSelCursor(e);
 
     if (e.pointerType === 'pen' && !state.drawing) {
       updatePressure(e.pressure > 0 ? Math.min(1, Math.max(0.02, e.pressure)) : 0);
     }
 
+    if (selDrag && e.pointerId === activePointerId) {
+      e.preventDefault();
+      const pt = pointFromEvent(e);
+      moveSelDrag(pt);
+      return;
+    }
     if (selectDrag && e.pointerId === activePointerId) {
       e.preventDefault();
       const pt = pointFromEvent(e);
@@ -994,6 +1058,17 @@
       try {
         view.releasePointerCapture(e.pointerId);
       } catch (_) { /* ignore */ }
+      return;
+    }
+    if (selDrag && e.pointerId === activePointerId) {
+      try {
+        view.releasePointerCapture(e.pointerId);
+      } catch (_) { /* ignore */ }
+      selDrag = null;
+      state.drawing = false;
+      activePointerId = null;
+      updateHistoryButtons();
+      requestRender();
       return;
     }
     if (selectDrag && e.pointerId === activePointerId) {
@@ -1105,7 +1180,9 @@
   }
 
   function undo() {
-    if (state.drawing || hIndex < 0) return;
+    if (state.drawing) return;
+    if (selTransform) commitSelTransform();
+    if (hIndex < 0) return;
     const entry = history[hIndex];
     hIndex--;
     setModified(true);
@@ -1141,7 +1218,9 @@
   }
 
   function redo() {
-    if (state.drawing || hIndex >= history.length - 1) return;
+    if (state.drawing) return;
+    if (selTransform) commitSelTransform();
+    if (hIndex >= history.length - 1) return;
     const entry = history[++hIndex];
     setModified(true);
 
@@ -1172,6 +1251,7 @@
      ============================================================ */
   function addLayer() {
     if (state.layers.length >= MAX_LAYERS || state.drawing) return;
+    if (selTransform) commitSelTransform();
     const idx = state.layers.findIndex((l) => l.id === state.activeId);
     const layer = createLayer(nextLayerName());
     updateThumb(layer);
@@ -1184,6 +1264,7 @@
 
   function deleteActiveLayer() {
     if (state.layers.length <= 1 || state.drawing) return;
+    if (selTransform) commitSelTransform();
     const idx = state.layers.findIndex((l) => l.id === state.activeId);
     if (idx < 0) return;
     const layer = state.layers.splice(idx, 1)[0];
@@ -1195,6 +1276,7 @@
 
   function clearActiveLayer() {
     if (state.drawing) return;
+    if (selTransform) commitSelTransform();
     const layer = activeLayer();
     if (!layer) return;
     const before = layer.ctx.getImageData(0, 0, DW, DH);
@@ -1211,15 +1293,203 @@
      ============================================================ */
   function selectAll() {
     if (state.drawing) return;
+    if (selTransform) commitSelTransform();
     state.selection = { x: 0, y: 0, w: DW, h: DH };
+    updateSelBar();
     requestRender();
   }
 
   function clearSelection() {
     if (state.drawing) return;
+    if (selTransform) commitSelTransform();
     if (!state.selection) return;
     state.selection = null;
+    updateSelBar();
     requestRender();
+  }
+
+  // Barre flottante sous la sélection : déplacer, redimensionner, supprimer, désélectionner.
+  function updateSelBar() {
+    const bar = $('#selBar');
+    if (!bar) return;
+    const cfg = TOOLS[state.tool];
+    const show = !!state.selection && !!cfg && cfg.kind === 'select' && !selectDrag;
+    bar.hidden = !show;
+    if (!show) return;
+    const busy = !!selTransform;
+    const acts = $('#selActions');
+    const conf = $('#selConfirm');
+    if (acts) acts.hidden = busy;
+    if (conf) conf.hidden = !busy;
+    const del = $('#selDelete');
+    if (del) del.disabled = !activeLayer();
+    positionSelBar();
+  }
+
+  function positionSelBar() {
+    const bar = $('#selBar');
+    if (!bar || bar.hidden) return;
+    const s = state.selection;
+    if (!s) return;
+    const z = appZoom();
+    const sr = stage.getBoundingClientRect();
+    const r = wrap.getBoundingClientRect();
+    const cx = r.left + ((s.x + s.w / 2) / DW) * r.width;
+    const bottom = r.top + ((s.y + s.h) / DH) * r.height;
+    const topY = r.top + (s.y / DH) * r.height;
+    const bw = bar.offsetWidth || 300;
+    const bh = bar.offsetHeight || 34;
+    let left = (cx - sr.left) / z - bw / 2;
+    let top = (bottom - sr.top) / z + 10;
+    if (top + bh > stage.clientHeight - 4) top = (topY - sr.top) / z - bh - 10;
+    left = Math.max(6, Math.min(stage.clientWidth - bw - 6, left));
+    top = Math.max(6, Math.min(stage.clientHeight - bh - 6, top));
+    bar.style.left = Math.round(left) + 'px';
+    bar.style.top = Math.round(top) + 'px';
+  }
+
+  function enterSelTransform(mode) {
+    if (state.drawing || !state.selection || selTransform) return;
+    const layer = activeLayer();
+    if (!layer) return;
+    if (!layer.visible) {
+      layer.visible = true;
+      refreshLayers();
+    }
+    const s = state.selection;
+    const x = Math.max(0, Math.min(DW - 1, Math.round(s.x)));
+    const y = Math.max(0, Math.min(DH - 1, Math.round(s.y)));
+    const w = Math.max(1, Math.min(DW - x, Math.round(s.w)));
+    const h = Math.max(1, Math.min(DH - y, Math.round(s.h)));
+    const orig = { x, y, w, h };
+    const src = document.createElement('canvas');
+    src.width = w;
+    src.height = h;
+    src.getContext('2d').drawImage(layer.canvas, x, y, w, h, 0, 0, w, h);
+    const before = layer.ctx.getImageData(0, 0, DW, DH);
+    layer.ctx.clearRect(x, y, w, h);
+    updateThumb(layer);
+    selTransform = { mode, layerId: layer.id, before, src, orig, rect: { ...orig } };
+    selDrag = null;
+    state.selection = { ...selTransform.rect };
+    setModified(true);
+    updateSelBar();
+    render();
+  }
+
+  function commitSelTransform() {
+    const t = selTransform;
+    if (!t) return;
+    selTransform = null;
+    selDrag = null;
+    const layer = getLayer(t.layerId);
+    if (layer) {
+      const ctx = layer.ctx;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(t.src, 0, 0, t.src.width, t.src.height, t.rect.x, t.rect.y, t.rect.w, t.rect.h);
+      ctx.restore();
+      updateThumb(layer);
+    }
+    state.selection = { ...t.rect };
+    if (layer) pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DW, DH), before: t.before });
+    const cfg = TOOLS[state.tool];
+    if (cfg && !BRUSH_KINDS.includes(cfg.kind)) view.style.cursor = 'crosshair';
+    updateSelBar();
+    render();
+  }
+
+  function cancelSelTransform() {
+    const t = selTransform;
+    if (!t) return;
+    selTransform = null;
+    selDrag = null;
+    const layer = getLayer(t.layerId);
+    if (layer) applySnapshot(layer, t.before);
+    state.selection = { ...t.orig };
+    const cfg = TOOLS[state.tool];
+    if (cfg && !BRUSH_KINDS.includes(cfg.kind)) view.style.cursor = 'crosshair';
+    updateSelBar();
+    render();
+  }
+
+  function deleteSelectionContent() {
+    if (state.drawing || selTransform) return;
+    const layer = activeLayer();
+    const s = state.selection;
+    if (!layer || !s) return;
+    const before = layer.ctx.getImageData(0, 0, DW, DH);
+    layer.ctx.clearRect(s.x, s.y, s.w, s.h);
+    updateThumb(layer);
+    pushHistory({ type: 'pixel', layerId: layer.id, after: layer.ctx.getImageData(0, 0, DW, DH), before });
+    render();
+  }
+
+  function handleTransformDown(e) {
+    const t = selTransform;
+    if (!t || state.drawing) return;
+    const pt = pointFromEvent(e);
+    const r = t.rect;
+    const inside = pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+    const handle = t.mode === 'resize' ? selHandleAt(pt.x, pt.y) : null;
+    if (!handle && !inside) {
+      commitSelTransform();
+      return;
+    }
+    e.preventDefault();
+    activePointerId = e.pointerId;
+    try {
+      view.setPointerCapture(e.pointerId);
+    } catch (_) { /* ignore */ }
+    state.drawing = true;
+    state.eraseMode = false;
+    selDrag = { kind: handle ? 'resize' : 'move', handle, x0: pt.x, y0: pt.y, start: { ...r } };
+  }
+
+  function moveSelDrag(pt) {
+    const d = selDrag;
+    const t = selTransform;
+    if (!d || !t) return;
+    const dx = pt.x - d.x0;
+    const dy = pt.y - d.y0;
+    const s = d.start;
+    let x0 = s.x;
+    let y0 = s.y;
+    let x1 = s.x + s.w;
+    let y1 = s.y + s.h;
+    if (d.kind === 'move') {
+      x0 = Math.max(0, Math.min(DW - s.w, s.x + dx));
+      y0 = Math.max(0, Math.min(DH - s.h, s.y + dy));
+      x1 = x0 + s.w;
+      y1 = y0 + s.h;
+    } else {
+      const h = d.handle;
+      const MIN = 8;
+      if (h.includes('w')) x0 = Math.max(0, Math.min(x1 - MIN, s.x + dx));
+      if (h.includes('e')) x1 = Math.min(DW, Math.max(x0 + MIN, s.x + s.w + dx));
+      if (h.includes('n')) y0 = Math.max(0, Math.min(y1 - MIN, s.y + dy));
+      if (h.includes('s')) y1 = Math.min(DH, Math.max(y0 + MIN, s.y + s.h + dy));
+    }
+    t.rect.x = Math.round(x0);
+    t.rect.y = Math.round(y0);
+    t.rect.w = Math.max(1, Math.round(x1 - x0));
+    t.rect.h = Math.max(1, Math.round(y1 - y0));
+    state.selection = { ...t.rect };
+    positionSelBar();
+    requestRender();
+  }
+
+  function updateSelCursor(e) {
+    if (!selTransform || state.drawing) return;
+    const cfg = TOOLS[state.tool];
+    if (!cfg || cfg.kind !== 'select') return;
+    const pt = pointFromEvent(e);
+    const r = selTransform.rect;
+    const handle = selTransform.mode === 'resize' ? selHandleAt(pt.x, pt.y) : null;
+    let cur = 'crosshair';
+    if (handle) cur = SEL_CURSORS[handle] || 'pointer';
+    else if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) cur = 'move';
+    view.style.cursor = cur;
   }
 
   function beginSelectDrag(e) {
@@ -1233,6 +1503,7 @@
     state.eraseMode = false;
     selectDrag = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
     state.selection = null;
+    updateSelBar();
     requestRender();
   }
 
@@ -1253,6 +1524,7 @@
     state.drawing = false;
     activePointerId = null;
     updateHistoryButtons();
+    updateSelBar();
     requestRender();
   }
 
@@ -1726,6 +1998,7 @@
      ============================================================ */
   function selectTool(tool) {
     if (!TOOLS[tool] || state.drawing) return;
+    if (selTransform) commitSelTransform();
     state.tool = tool;
     const cfg = TOOLS[tool];
     const group = cfg.group;
@@ -1738,6 +2011,7 @@
     view.style.cursor = brushKind ? 'none' : 'crosshair';
     if (!brushKind) ring.style.display = 'none';
     saveSettings();
+    updateSelBar();
   }
 
   // Clique sur une famille d'outils : reprend le dernier pinceau utilisé.
@@ -1905,6 +2179,7 @@
      Export PNG
      ============================================================ */
   function exportPNG() {
+    if (selTransform) commitSelTransform();
     const out = document.createElement('canvas');
     out.width = DW;
     out.height = DH;
@@ -2251,6 +2526,7 @@
     wrap.style.transform = `translate(${v.panX}px, ${v.panY}px) scale(${v.zoom})`;
     const zb = $('#zoomBtn');
     if (zb) zb.textContent = Math.round(v.zoom * 100) + ' %';
+    positionSelBar();
   }
 
   function zoomAt(clientX, clientY, factor) {
@@ -2553,6 +2829,7 @@
 
   async function saveProject(saveAs) {
     if (!project || state.drawing) return false;
+    if (selTransform) commitSelTransform();
     try {
       const bytes = await serializeProject();
       const invoke = tauriInvoke();
@@ -3073,6 +3350,7 @@
 
   function activateDoc(doc) {
     if (!doc) return;
+    if (selTransform) cancelSelTransform();
     const prev = cur();
     if (prev && prev.id !== doc.id) stashActive();
     activeDocId = doc.id;
@@ -3192,6 +3470,7 @@
   }
 
   function goHomeNow() {
+    if (selTransform) cancelSelTransform();
     docs = [];
     activeDocId = null;
     project = null;
@@ -3285,6 +3564,7 @@
 
   function openTextDialog() {
     if (state.drawing || !activeLayer()) return;
+    if (selTransform) commitSelTransform();
     $('#textInput').value = '';
     $('#textModal').hidden = false;
     setTimeout(() => $('#textInput').focus(), 30);
@@ -3896,6 +4176,10 @@
     }
 
     if (e.key === 'Escape') {
+      if (selTransform && !state.drawing) {
+        cancelSelTransform();
+        return;
+      }
       if (!$('#textModal').hidden) {
         closeTextDialog();
         return;
@@ -3910,6 +4194,12 @@
       }
     }
     if (!$('#home').hidden) return;
+
+    if (e.key === 'Enter' && selTransform && !state.drawing) {
+      e.preventDefault();
+      commitSelTransform();
+      return;
+    }
 
     if (e.key === 'F11') {
       e.preventDefault();
@@ -4071,6 +4361,17 @@
         if (packInput.files && packInput.files[0]) importPackFile(packInput.files[0]);
       });
     }
+
+    const bindSel = (id, fn) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', fn);
+    };
+    bindSel('#selMove', () => enterSelTransform('move'));
+    bindSel('#selResize', () => enterSelTransform('resize'));
+    bindSel('#selDelete', deleteSelectionContent);
+    bindSel('#selClear', clearSelection);
+    bindSel('#selOk', commitSelTransform);
+    bindSel('#selCancel', cancelSelTransform);
 
     const second = $('#secondaryColor');
     if (second) second.addEventListener('click', swapColors);
@@ -4369,6 +4670,7 @@
     loadSettings();
     renderRail();
     populateBlendSelect();
+    updateSelBar();
     placeColorDock();
     const dockMq = window.matchMedia('(max-width: 680px)');
     if (dockMq.addEventListener) dockMq.addEventListener('change', placeColorDock);

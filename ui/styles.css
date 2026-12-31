@@ -480,6 +480,82 @@ input[type="range"].v-slider::-moz-range-thumb {
   touch-action: none;
 }
 
+/* Barre flottante de la sélection */
+.sel-bar {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(22, 27, 40, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  user-select: none;
+}
+
+.sel-bar[hidden],
+.sel-group[hidden] {
+  display: none;
+}
+
+.sel-group {
+  display: flex;
+  gap: 2px;
+}
+
+.sel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+
+.sel-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.sel-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sel-btn.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.sel-btn.primary {
+  background: var(--accent, #6d7cff);
+  color: #fff;
+}
+
+.sel-btn.primary:hover {
+  background: #5a6bff;
+}
+
+.sel-btn:disabled {
+  opacity: 0.4;
+}
+
+@media (max-width: 780px) {
+  .sel-btn {
+    padding: 0 7px;
+  }
+  .sel-btn span {
+    display: none;
+  }
+}
+
 #view {
   display: block;
   width: 100%;
