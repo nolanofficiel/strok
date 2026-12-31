@@ -1,6 +1,6 @@
 {
   "name": "strok",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Strok : application de dessin pour tablette XP-Pen (Windows et web)",
   "scripts": {

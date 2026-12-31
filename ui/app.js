@@ -3182,6 +3182,22 @@
     }
   }
 
+  // Sur petit écran, le sélecteur de couleur retourne dans le panneau des réglages.
+  function placeColorDock() {
+    const dock = $('#colorDock');
+    const panel = $('#panel');
+    const sub = $('#subPanel');
+    if (!dock || !panel || !sub) return;
+    const small = window.matchMedia('(max-width: 680px)').matches;
+    if (small) {
+      if (dock.parentElement !== panel) panel.insertBefore(dock, panel.firstChild);
+      dock.classList.add('in-panel');
+    } else {
+      if (dock.parentElement !== sub) sub.appendChild(dock);
+      dock.classList.remove('in-panel');
+    }
+  }
+
   function openExternalUrl(url) {
     try {
       if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
@@ -3791,6 +3807,10 @@
     loadPacks();
     loadSettings();
     renderRail();
+    placeColorDock();
+    const dockMq = window.matchMedia('(max-width: 680px)');
+    if (dockMq.addEventListener) dockMq.addEventListener('change', placeColorDock);
+    else if (dockMq.addListener) dockMq.addListener(placeColorDock);
 
     syncHsvFromColor();
     setupWheel();

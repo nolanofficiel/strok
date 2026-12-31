@@ -2619,3 +2619,120 @@ body {
   border-top: 1px solid #2e2e2e;
   flex-wrap: wrap;
 }
+
+/* ---------- Sélecteur de couleur sous la liste des pinceaux ---------- */
+.color-dock {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 10px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.color-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-top .color-stack {
+  flex-direction: row;
+  width: auto;
+  gap: 6px;
+}
+
+.color-dock .color-disc {
+  width: 30px;
+  height: 30px;
+}
+
+.color-dock .color-disc.secondary {
+  width: 24px;
+  height: 24px;
+}
+
+.color-dock .hex-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  font-size: 12px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.wheel-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.color-dock .color-wheel {
+  width: 148px;
+  height: 148px;
+}
+
+.color-dock .hsv-grid {
+  grid-template-columns: 12px minmax(0, 1fr) 24px;
+  gap: 4px 5px;
+  margin-bottom: 0;
+}
+
+.color-dock .hsv-tag,
+.color-dock .hsv-val {
+  font-size: 10px;
+}
+
+.color-dock .palette-row {
+  margin-bottom: 0;
+}
+
+.color-dock .palette-select {
+  height: 26px;
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.color-dock .swatches {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 0;
+}
+
+.color-dock .swatch {
+  border-radius: 6px;
+}
+
+.color-dock .recent-title {
+  margin: 2px 0 0;
+  font-size: 10px;
+}
+
+.color-dock .recent {
+  gap: 4px;
+  min-height: 18px;
+}
+
+.color-dock .recent .swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+.color-dock .recent-empty {
+  font-size: 10px;
+  line-height: 18px;
+}
+
+/* Petit écran : le sélecteur retourne dans le panneau des réglages */
+.color-dock.in-panel {
+  border-top: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.color-dock.in-panel .color-wheel {
+  width: 176px;
+  height: 176px;
+}

@@ -117,6 +117,37 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
           <button type="button" class="shop-btn" id="shopBtn" title="Boutique de pinceaux" aria-label="Boutique de pinceaux"><svg class="icon"><use href="#i-download"/></svg></button>
         </div>
         <div class="sub-list" id="subList"></div>
+        <div class="color-dock" id="colorDock">
+          <div class="color-top">
+            <div class="color-stack">
+              <button type="button" class="color-disc primary" id="primaryColor" title="Couleur principale" aria-label="Couleur principale"></button>
+              <button type="button" class="color-disc secondary" id="secondaryColor" title="Couleur secondaire (cliquer pour échanger)" aria-label="Couleur secondaire"></button>
+            </div>
+            <input type="text" class="hex-input" id="hexInput" value="#1F2937" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Code couleur">
+          </div>
+          <div class="wheel-wrap">
+            <canvas id="colorWheel" class="color-wheel" width="176" height="176" aria-label="Disque chromatique"></canvas>
+          </div>
+          <div class="hsv-grid">
+            <span class="hsv-tag">H</span>
+            <input type="range" id="hueRange" min="0" max="359" value="0" aria-label="Teinte">
+            <b class="hsv-val" id="hueVal">0</b>
+            <span class="hsv-tag">S</span>
+            <input type="range" id="satRange" min="0" max="100" value="0" aria-label="Saturation">
+            <b class="hsv-val" id="satVal">0</b>
+            <span class="hsv-tag">V</span>
+            <input type="range" id="valRange" min="0" max="100" value="0" aria-label="Valeur">
+            <b class="hsv-val" id="valVal">0</b>
+          </div>
+          <div class="palette-row">
+            <select id="paletteSelect" class="palette-select" aria-label="Ensemble de couleurs"></select>
+            <button type="button" class="mini-btn" id="paletteAdd" title="Ajouter la couleur actuelle à l'ensemble">+</button>
+            <button type="button" class="mini-btn" id="paletteRemove" title="Retirer la couleur actuelle de l'ensemble">−</button>
+          </div>
+          <div class="swatches" id="swatches"></div>
+          <h3 class="recent-title">Récentes</h3>
+          <div class="recent" id="recent"></div>
+        </div>
       </aside>
 
       <div class="quick-sliders" aria-label="Réglages rapides du pinceau">
@@ -143,40 +174,6 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
       </div>
 
       <aside class="panel" id="panel">
-        <div class="group">
-          <h3>Couleur</h3>
-          <div class="wheel-row">
-            <div class="color-stack">
-              <button type="button" class="color-disc primary" id="primaryColor" title="Couleur principale" aria-label="Couleur principale"></button>
-              <button type="button" class="color-disc secondary" id="secondaryColor" title="Couleur secondaire (cliquer pour échanger)" aria-label="Couleur secondaire"></button>
-            </div>
-            <canvas id="colorWheel" class="color-wheel" width="176" height="176" aria-label="Disque chromatique"></canvas>
-          </div>
-          <div class="hsv-grid">
-            <span class="hsv-tag">H</span>
-            <input type="range" id="hueRange" min="0" max="359" value="0" aria-label="Teinte">
-            <b class="hsv-val" id="hueVal">0</b>
-            <span class="hsv-tag">S</span>
-            <input type="range" id="satRange" min="0" max="100" value="0" aria-label="Saturation">
-            <b class="hsv-val" id="satVal">0</b>
-            <span class="hsv-tag">V</span>
-            <input type="range" id="valRange" min="0" max="100" value="0" aria-label="Valeur">
-            <b class="hsv-val" id="valVal">0</b>
-          </div>
-          <div class="color-row">
-            <input type="text" class="hex-input" id="hexInput" value="#1F2937" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Code couleur">
-          </div>
-          <h3 class="recent-title">Ensemble de couleurs</h3>
-          <div class="palette-row">
-            <select id="paletteSelect" class="palette-select" aria-label="Ensemble de couleurs"></select>
-            <button type="button" class="mini-btn" id="paletteAdd" title="Ajouter la couleur actuelle à l'ensemble">+</button>
-            <button type="button" class="mini-btn" id="paletteRemove" title="Retirer la couleur actuelle de l'ensemble">−</button>
-          </div>
-          <div class="swatches" id="swatches"></div>
-          <h3 class="recent-title">Récentes</h3>
-          <div class="recent" id="recent"></div>
-        </div>
-
         <div class="group">
           <h3>Pinceau</h3>
           <div class="slider-row">
