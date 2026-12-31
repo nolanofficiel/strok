@@ -570,7 +570,7 @@ fn start_discord_presence() {
                     .is_ok();
                 if ready {
                     let activity = format!(
-                        r#"{{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":{{"details":"En train de dessiner","timestamps":{{"start":{start_ms}}},"instance":false}}}},"nonce":"strok"}}"#,
+                        r#"{{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":{{"details":"En train de dessiner","timestamps":{{"start":{start_ms}}},"buttons":[{{"label":"Voir le site Strok","url":"https://nolanofficiel.github.io/strok/"}}],"instance":false}}}},"nonce":"strok"}}"#,
                         std::process::id()
                     );
                     if discord_send(&mut pipe, 1, &activity).is_ok() {
