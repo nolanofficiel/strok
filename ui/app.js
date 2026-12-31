@@ -796,7 +796,9 @@
     const max = Number(el.max || 100);
     const val = Number(el.value);
     const p = max > min ? ((val - min) / (max - min)) * 100 : 0;
-    el.style.background = `linear-gradient(90deg, #3b93ff 0%, #1677e8 ${p}%, #343434 ${p}%)`;
+    // Curseur vertical : la valeur monte du bas vers le haut.
+    const deg = el.classList.contains('v-slider') ? 0 : 90;
+    el.style.background = `linear-gradient(${deg}deg, #3b93ff 0%, #1677e8 ${p}%, #343434 ${p}%)`;
   }
 
   function refreshLayers() {

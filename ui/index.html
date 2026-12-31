@@ -116,6 +116,19 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
         <button class="tool" data-tool="picker" title="Pipette (I)"><svg class="icon"><use href="#i-picker"/></svg><kbd>I</kbd></button>
       </nav>
 
+      <div class="quick-sliders" aria-label="Réglages rapides du pinceau">
+        <div class="quick-slider">
+          <b id="sizeVal">16 px</b>
+          <input type="range" id="sizeRange" class="v-slider" min="1" max="120" value="16" title="Taille du pinceau. Raccourcis : [ ] ou + - (clavier ou tablette)" aria-label="Taille du pinceau">
+          <span class="quick-label">Taille</span>
+        </div>
+        <div class="quick-slider">
+          <b id="opacityVal">100 %</b>
+          <input type="range" id="opacityRange" class="v-slider" min="1" max="100" value="100" title="Opacité du pinceau" aria-label="Opacité du pinceau">
+          <span class="quick-label">Opacité</span>
+        </div>
+      </div>
+
       <div class="center-col">
         <div class="tabs" id="tabsBar" role="tablist"></div>
         <section class="stage" id="stage">
@@ -163,14 +176,6 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
 
         <div class="group">
           <h3>Pinceau</h3>
-          <div class="slider-row">
-            <div class="slider-head"><span>Taille</span><b id="sizeVal">16 px</b></div>
-            <input type="range" id="sizeRange" min="1" max="120" value="16" title="Raccourcis : [ ] ou + - (clavier ou tablette)">
-          </div>
-          <div class="slider-row">
-            <div class="slider-head"><span>Opacité</span><b id="opacityVal">100 %</b></div>
-            <input type="range" id="opacityRange" min="1" max="100" value="100">
-          </div>
           <div class="slider-row">
             <div class="slider-head"><span>Lissage du trait</span><b id="smoothVal">30 %</b></div>
             <input type="range" id="smoothRange" min="0" max="100" value="30">

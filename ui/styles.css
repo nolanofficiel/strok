@@ -226,7 +226,66 @@ button:disabled {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 264px;
+  grid-template-columns: 64px 56px minmax(0, 1fr) 264px;
+}
+
+/* ---------- Curseurs rapides : taille et opacité (à la verticale) ---------- */
+.quick-sliders {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.quick-slider {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-slider b {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+.quick-label {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+input[type="range"].v-slider {
+  width: 16px;
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  touch-action: none;
+}
+
+input[type="range"].v-slider::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+}
+
+input[type="range"].v-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
 }
 
 /* ---------- Rail d'outils ---------- */
@@ -714,7 +773,11 @@ input[type="range"]::-moz-range-thumb {
 /* ---------- Petit écran ---------- */
 @media (max-width: 900px) {
   .workspace {
-    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-columns: 56px 48px minmax(0, 1fr);
+  }
+
+  .quick-sliders {
+    padding: 10px 0 12px;
   }
 
   .panel {
@@ -1814,7 +1877,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .app.hide-panel .workspace {
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 64px 56px minmax(0, 1fr);
 }
 
 /* ---------- Indicateur de taille (raccourcis pinceau) ---------- */
