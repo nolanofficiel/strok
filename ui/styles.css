@@ -226,7 +226,88 @@ button:disabled {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 64px 56px minmax(0, 1fr) 264px;
+  grid-template-columns: 64px 172px 56px minmax(0, 1fr) 264px;
+}
+
+/* ---------- Panneau des pinceaux (toujours ouvert) ---------- */
+.subpanel {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.subpanel h4 {
+  margin: 0;
+  padding: 14px 12px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--muted);
+}
+
+.sub-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sub-list::-webkit-scrollbar-thumb {
+  background: #2a3348;
+  border-radius: 99px;
+}
+
+.sub-tool {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 6px 8px 5px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--panel-2);
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.sub-tool:hover {
+  border-color: var(--line);
+}
+
+.sub-tool.active {
+  border-color: #6d7cff;
+  background: rgba(109, 124, 255, 0.16);
+}
+
+.sub-tool canvas {
+  display: block;
+  width: 100%;
+  height: 26px;
+  pointer-events: none;
+}
+
+.sub-tool span {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub-tool.active span {
+  color: #fff;
 }
 
 /* ---------- Curseurs rapides : taille et opacité (à la verticale) ---------- */
@@ -773,7 +854,7 @@ input[type="range"]::-moz-range-thumb {
 /* ---------- Petit écran ---------- */
 @media (max-width: 900px) {
   .workspace {
-    grid-template-columns: 56px 48px minmax(0, 1fr);
+    grid-template-columns: 56px 144px 48px minmax(0, 1fr);
   }
 
   .quick-sliders {
@@ -802,6 +883,16 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .brand-text small {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .workspace {
+    grid-template-columns: 56px 48px minmax(0, 1fr);
+  }
+
+  .subpanel {
     display: none;
   }
 }
@@ -1877,7 +1968,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .app.hide-panel .workspace {
-  grid-template-columns: 64px 56px minmax(0, 1fr);
+  grid-template-columns: 64px 172px 56px minmax(0, 1fr);
 }
 
 /* ---------- Indicateur de taille (raccourcis pinceau) ---------- */

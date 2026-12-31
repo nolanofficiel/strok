@@ -41,14 +41,52 @@
   ];
   const WHEEL_SIZE = 176;
 
-  const TOOLS = {
-    pen:      { label: 'Stylo',      key: 'p', kind: 'round',  spacing: 0.16, flow: 1,    soft: 0,    sizePressure: [0.16, 1] },
-    pencil:   { label: 'Crayon',     key: 'c', kind: 'grain',  spacing: 0.22, flow: 0.24,             sizePressure: [0.5, 1] },
-    marker:   { label: 'Marqueur',   key: 'm', kind: 'nib',    spacing: 0.05, flow: 0.6,              sizePressure: [0.85, 1] },
-    airbrush: { label: 'Aérographe', key: 'a', kind: 'spray',  spacing: 0.1,  flow: 0.03,             sizePressure: [0.9, 1] },
-    eraser:   { label: 'Gomme',      key: 'e', kind: 'round',  spacing: 0.14, flow: 1,    soft: 0.3,  sizePressure: [0.35, 1], erase: true },
-    picker:   { label: 'Pipette',    key: 'i', kind: 'picker' },
+  // Familles d'outils (barre de gauche)
+  const GROUPS = {
+    pen:      { label: 'Stylo',      key: 'p' },
+    pencil:   { label: 'Crayon',     key: 'c' },
+    marker:   { label: 'Marqueur',   key: 'm' },
+    water:    { label: 'Aquarelle',  key: 'w' },
+    airbrush: { label: 'Aérographe', key: 'a' },
+    eraser:   { label: 'Gomme',      key: 'e' },
+    picker:   { label: 'Pipette',    key: 'i' },
   };
+
+  // Pinceaux : chaque famille a plusieurs variantes
+  const TOOLS = {
+    pen:           { group: 'pen',      label: 'Stylo fin',         kind: 'round', spacing: 0.16, flow: 1,    soft: 0,    sizePressure: [0.16, 1] },
+    pen_gel:       { group: 'pen',      label: 'Stylo gel',         kind: 'round', spacing: 0.08, flow: 1,    soft: 0,    sizePressure: [0.35, 1] },
+    pen_brush:     { group: 'pen',      label: 'Stylo pinceau',     kind: 'round', spacing: 0.1,  flow: 1,    soft: 0.14, sizePressure: [0.08, 1] },
+    pen_tech:      { group: 'pen',      label: 'Stylo technique',   kind: 'round', spacing: 0.1,  flow: 1,    soft: 0,    sizePressure: [0.92, 1] },
+    pen_ink:       { group: 'pen',      label: 'Plume',             kind: 'nib',   spacing: 0.05, flow: 0.9,              sizePressure: [0.25, 1] },
+
+    pencil_hb:     { group: 'pencil',   label: 'Crayon HB',         kind: 'grain', spacing: 0.16, flow: 0.18,             sizePressure: [0.5, 1] },
+    pencil:        { group: 'pencil',   label: 'Crayon 2B',         kind: 'grain', spacing: 0.22, flow: 0.28,             sizePressure: [0.5, 1] },
+    pencil_6b:     { group: 'pencil',   label: 'Crayon 6B',         kind: 'grain', spacing: 0.26, flow: 0.44,             sizePressure: [0.45, 1] },
+    pencil_pastel: { group: 'pencil',   label: 'Crayon pastel',     kind: 'grain', spacing: 0.3,  flow: 0.55,             sizePressure: [0.4, 1] },
+
+    marker:        { group: 'marker',   label: 'Marqueur',          kind: 'nib',   spacing: 0.05, flow: 0.6,              sizePressure: [0.85, 1] },
+    marker_large:  { group: 'marker',   label: 'Marqueur large',    kind: 'nib',   spacing: 0.05, flow: 0.75,             sizePressure: [0.95, 1] },
+    highlighter:   { group: 'marker',   label: 'Surligneur',        kind: 'nib',   spacing: 0.05, flow: 0.3,              sizePressure: [1, 1] },
+
+    water:         { group: 'water',    label: 'Aquarelle douce',   kind: 'water', spacing: 0.18, flow: 0.1,              sizePressure: [0.6, 1] },
+    water_wet:     { group: 'water',    label: 'Aquarelle humide',  kind: 'water', spacing: 0.12, flow: 0.07,             sizePressure: [0.7, 1] },
+    water_wash:    { group: 'water',    label: 'Lavis large',       kind: 'water', spacing: 0.22, flow: 0.055,            sizePressure: [0.9, 1] },
+
+    airbrush:      { group: 'airbrush', label: 'Aérographe doux',   kind: 'spray', spacing: 0.1,  flow: 0.03,  spread: 1.15, sizePressure: [0.9, 1] },
+    airbrush_fine: { group: 'airbrush', label: 'Aérographe fin',    kind: 'spray', spacing: 0.08, flow: 0.05,  spread: 0.8,  sizePressure: [0.9, 1] },
+    airbrush_large:{ group: 'airbrush', label: 'Aérographe large',  kind: 'spray', spacing: 0.12, flow: 0.025, spread: 1.5,  sizePressure: [0.9, 1] },
+
+    eraser:        { group: 'eraser',   label: 'Gomme douce',       kind: 'round', spacing: 0.14, flow: 1,    soft: 0.3,  sizePressure: [0.35, 1], erase: true },
+    eraser_hard:   { group: 'eraser',   label: 'Gomme dure',        kind: 'round', spacing: 0.12, flow: 1,    soft: 0,    sizePressure: [0.3, 1],  erase: true },
+    eraser_soft:   { group: 'eraser',   label: 'Gomme floue',       kind: 'round', spacing: 0.15, flow: 1,    soft: 0.7,  sizePressure: [0.35, 1], erase: true },
+
+    picker:        { group: 'picker',   label: 'Pipette',           kind: 'picker' },
+  };
+
+  function groupTools(group) {
+    return Object.keys(TOOLS).filter((id) => TOOLS[id].group === group);
+  }
 
   /* ============================================================
      DOM
@@ -81,6 +119,7 @@
      ============================================================ */
   const state = {
     tool: 'pen',
+    toolByGroup: {},
     color: '#1f2937',
     color2: '#ffffff',
     size: 16,
@@ -288,79 +327,110 @@
   /* ============================================================
      Moteur de pinceaux
      ============================================================ */
-  function stamp(x, y, p, cfg) {
-    const size = state.size;
+  function stamp(x, y, p, cfg, target) {
+    const size = stroke._size || state.size;
     const pr = cfg.sizePressure;
     const f = pr ? pr[0] + (pr[1] - pr[0]) * p : 1;
     const radius = Math.max(0.3, size * 0.5 * f);
     const s = stroke;
     const rgb = s.rgb;
 
+    const c = target || sctx;
+
     switch (cfg.kind) {
       case 'round': {
-        sctx.globalAlpha = 1;
+        c.globalAlpha = 1;
         if (cfg.soft > 0) {
           const inner = radius * (1 - cfg.soft);
-          const g = sctx.createRadialGradient(x, y, Math.max(0, inner), x, y, radius);
+          const g = c.createRadialGradient(x, y, Math.max(0, inner), x, y, radius);
           g.addColorStop(0, rgba(rgb, 1));
           g.addColorStop(1, rgba(rgb, 0));
-          sctx.fillStyle = g;
+          c.fillStyle = g;
         } else {
-          sctx.fillStyle = s.color;
+          c.fillStyle = s.color;
         }
-        sctx.beginPath();
-        sctx.arc(x, y, radius, 0, Math.PI * 2);
-        sctx.fill();
+        c.beginPath();
+        c.arc(x, y, radius, 0, Math.PI * 2);
+        c.fill();
         break;
       }
 
       case 'grain': {
         const dots = Math.max(3, Math.round(radius * 1.6));
         const baseR = Math.max(0.45, radius * 0.075);
-        sctx.fillStyle = s.color;
+        c.fillStyle = s.color;
         for (let i = 0; i < dots; i++) {
           const a = Math.random() * Math.PI * 2;
           const d = Math.sqrt(Math.random()) * radius;
           const dr = baseR * (0.45 + Math.random() * 0.9);
-          sctx.globalAlpha = cfg.flow * (0.55 + Math.random() * 0.6);
-          sctx.beginPath();
-          sctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, dr, 0, Math.PI * 2);
-          sctx.fill();
+          c.globalAlpha = cfg.flow * (0.55 + Math.random() * 0.6);
+          c.beginPath();
+          c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, dr, 0, Math.PI * 2);
+          c.fill();
         }
-        sctx.globalAlpha = 1;
+        c.globalAlpha = 1;
         break;
       }
 
       case 'nib': {
         const tilt = Math.max(-1, Math.min(1, (s.tilt || 0) / 60));
-        sctx.save();
-        sctx.translate(x, y);
-        sctx.rotate(-Math.PI / 4 + tilt * 0.45);
-        sctx.globalAlpha = cfg.flow;
-        sctx.fillStyle = s.color;
-        sctx.beginPath();
-        sctx.ellipse(0, 0, radius * 1.12, Math.max(0.5, radius * 0.42), 0, 0, Math.PI * 2);
-        sctx.fill();
-        sctx.restore();
+        c.save();
+        c.translate(x, y);
+        c.rotate(-Math.PI / 4 + tilt * 0.45);
+        c.globalAlpha = cfg.flow;
+        c.fillStyle = s.color;
+        c.beginPath();
+        c.ellipse(0, 0, radius * 1.12, Math.max(0.5, radius * 0.42), 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        break;
+      }
+
+      case 'water': {
+        c.globalAlpha = 1;
+        const r = radius * 1.08;
+        const g = c.createRadialGradient(x, y, r * 0.1, x, y, r);
+        g.addColorStop(0, rgba(rgb, cfg.flow));
+        g.addColorStop(0.62, rgba(rgb, cfg.flow * 0.55));
+        g.addColorStop(1, rgba(rgb, 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        // Deux petites touches pour un bord irrégulier, comme l'eau sur le papier.
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = radius * (0.35 + Math.random() * 0.55);
+          const bx = x + Math.cos(a) * d;
+          const by = y + Math.sin(a) * d;
+          const br = Math.max(0.5, radius * (0.25 + Math.random() * 0.35));
+          const bg = c.createRadialGradient(bx, by, 0, bx, by, br);
+          bg.addColorStop(0, rgba(rgb, cfg.flow * 0.7));
+          bg.addColorStop(1, rgba(rgb, 0));
+          c.fillStyle = bg;
+          c.beginPath();
+          c.arc(bx, by, br, 0, Math.PI * 2);
+          c.fill();
+        }
         break;
       }
 
       case 'spray': {
         const parts = 5;
-        const spread = radius * 1.15;
+        const spread = radius * (cfg.spread || 1.15);
         const rr = Math.max(1, radius * 0.45);
         for (let i = 0; i < parts; i++) {
           const a = Math.random() * Math.PI * 2;
           const d = Math.sqrt(Math.random()) * spread;
           const px = x + Math.cos(a) * d;
           const py = y + Math.sin(a) * d;
-          const g = sctx.createRadialGradient(px, py, 0, px, py, rr);
+          const g = c.createRadialGradient(px, py, 0, px, py, rr);
           g.addColorStop(0, rgba(rgb, cfg.flow));
           g.addColorStop(1, rgba(rgb, 0));
-          sctx.fillStyle = g;
-          sctx.beginPath();
-          sctx.arc(px, py, rr, 0, Math.PI * 2);
-          sctx.fill();
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(px, py, rr, 0, Math.PI * 2);
+          c.fill();
         }
         break;
       }
@@ -1155,13 +1225,81 @@
   function selectTool(tool) {
     if (!TOOLS[tool] || state.drawing) return;
     state.tool = tool;
-    document.querySelectorAll('.tool').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tool === tool);
-    });
     const cfg = TOOLS[tool];
+    const group = cfg.group;
+    state.toolByGroup[group] = tool;
+    document.querySelectorAll('.tool').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tool === group);
+    });
+    renderSubPanel(group);
     view.style.cursor = cfg.kind === 'picker' ? 'crosshair' : 'none';
     if (cfg.kind === 'picker') ring.style.display = 'none';
     saveSettings();
+  }
+
+  // Clique sur une famille d'outils : reprend le dernier pinceau utilisé.
+  function selectGroup(group) {
+    if (!GROUPS[group]) return;
+    const list = groupTools(group);
+    if (!list.length) return;
+    const last = state.toolByGroup[group];
+    selectTool(list.includes(last) ? last : list[0]);
+  }
+
+  function drawBrushPreview(canvas, cfg) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const prevStroke = stroke;
+    const prevSize = state.size;
+    stroke = { rgb: [226, 232, 240], color: '#e2e8f0', tilt: 0, _size: cfg.kind === 'water' || cfg.kind === 'spray' ? 12 : 9 };
+    state.size = stroke._size;
+    try {
+      const n = 46;
+      const x0 = 9;
+      const x1 = w - 9;
+      const yc = h / 2;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        const p = 0.12 + 0.88 * Math.sin(Math.PI * t);
+        const x = x0 + (x1 - x0) * t;
+        const y = yc + Math.sin(t * Math.PI * 1.4) * (h * 0.12);
+        stamp(x, y, p, cfg, ctx);
+      }
+    } finally {
+      ctx.globalAlpha = 1;
+      stroke = prevStroke;
+      state.size = prevSize;
+    }
+  }
+
+  function renderSubPanel(group) {
+    const title = $('#subTitle');
+    const listBox = $('#subList');
+    if (!title || !listBox) return;
+    const g = GROUPS[group] ? group : TOOLS[state.tool].group;
+    title.textContent = GROUPS[g].label;
+    listBox.innerHTML = '';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (const id of groupTools(g)) {
+      const cfg = TOOLS[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sub-tool' + (id === state.tool ? ' active' : '');
+      btn.dataset.brush = id;
+      btn.title = cfg.label;
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(136 * dpr);
+      cv.height = Math.round(26 * dpr);
+      btn.appendChild(cv);
+      const name = document.createElement('span');
+      name.textContent = cfg.label;
+      btn.appendChild(name);
+      btn.addEventListener('click', () => selectTool(id));
+      listBox.appendChild(btn);
+      drawBrushPreview(cv, cfg);
+    }
   }
 
   function setSize(n) {
@@ -2741,6 +2879,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         tool: state.tool,
+        toolByGroup: state.toolByGroup,
         color: state.color,
         size: state.size,
         opacity: state.opacity,
@@ -2755,15 +2894,31 @@
     } catch (_) { /* ignore */ }
   }
 
+  function defaultToolByGroup() {
+    const map = {};
+    for (const id of Object.keys(TOOLS)) {
+      const g = TOOLS[id].group;
+      if (!map[g]) map[g] = id;
+    }
+    return map;
+  }
+
   function loadSettings() {
     palettes = DEFAULT_PALETTES.map((p) => ({ name: p.name, colors: p.colors.slice() }));
     activePaletteName = palettes[0].name;
+    state.toolByGroup = defaultToolByGroup();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const d = JSON.parse(raw);
       if (!d || typeof d !== 'object') return;
       if (TOOLS[d.tool]) state.tool = d.tool;
+      if (d.toolByGroup && typeof d.toolByGroup === 'object') {
+        for (const g of Object.keys(GROUPS)) {
+          const id = d.toolByGroup[g];
+          if (typeof id === 'string' && TOOLS[id] && TOOLS[id].group === g) state.toolByGroup[g] = id;
+        }
+      }
       if (normalizeHex(d.color)) state.color = normalizeHex(d.color);
       if (normalizeHex(d.color2)) state.color2 = normalizeHex(d.color2);
       if (Number.isFinite(d.size)) state.size = Math.min(120, Math.max(1, d.size));
@@ -2809,9 +2964,12 @@
     $('#pressureToggle').checked = state.pressure;
     $('#palmToggle').checked = state.palmReject;
 
+    const group = TOOLS[state.tool].group;
+    state.toolByGroup[group] = state.tool;
     document.querySelectorAll('.tool').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tool === state.tool);
+      b.classList.toggle('active', b.dataset.tool === group);
     });
+    renderSubPanel(group);
     view.style.cursor = TOOLS[state.tool].kind === 'picker' ? 'crosshair' : 'none';
     syncColorUI();
   }
@@ -2957,9 +3115,9 @@
       return;
     }
 
-    for (const [id, cfg] of Object.entries(TOOLS)) {
+    for (const [id, cfg] of Object.entries(GROUPS)) {
       if (cfg.key === key) {
-        selectTool(id);
+        selectGroup(id);
         return;
       }
     }
@@ -2970,7 +3128,7 @@
      ============================================================ */
   function bindUI() {
     document.querySelectorAll('.tool').forEach((btn) => {
-      btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+      btn.addEventListener('click', () => selectGroup(btn.dataset.tool));
     });
 
     $('#undoBtn').addEventListener('click', undo);

@@ -13,6 +13,7 @@
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"/><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"/><path d="m2.3 2.3 7.286 7.286"/><circle cx="11" cy="11" r="2"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
     <symbol id="i-marker" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
     <symbol id="i-spray" viewBox="0 0 24 24"><path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/></symbol>
     <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
     <symbol id="i-picker" viewBox="0 0 24 24"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></symbol>
@@ -110,11 +111,17 @@ Ctrl+Maj+S : enregistrer sous" aria-label="Enregistrer"><svg class="icon"><use h
         <button class="tool active" data-tool="pen" title="Stylo (P)"><svg class="icon"><use href="#i-pen"/></svg><kbd>P</kbd></button>
         <button class="tool" data-tool="pencil" title="Crayon (C)"><svg class="icon"><use href="#i-pencil"/></svg><kbd>C</kbd></button>
         <button class="tool" data-tool="marker" title="Marqueur (M)"><svg class="icon"><use href="#i-marker"/></svg><kbd>M</kbd></button>
+        <button class="tool" data-tool="water" title="Aquarelle (W)"><svg class="icon"><use href="#i-water"/></svg><kbd>W</kbd></button>
         <button class="tool" data-tool="airbrush" title="Aérographe (A)"><svg class="icon"><use href="#i-spray"/></svg><kbd>A</kbd></button>
         <button class="tool" data-tool="eraser" title="Gomme (E)"><svg class="icon"><use href="#i-eraser"/></svg><kbd>E</kbd></button>
         <div class="tool-sep"></div>
         <button class="tool" data-tool="picker" title="Pipette (I)"><svg class="icon"><use href="#i-picker"/></svg><kbd>I</kbd></button>
       </nav>
+
+      <aside class="subpanel" id="subPanel" aria-label="Choix du pinceau">
+        <h4 id="subTitle">Stylo</h4>
+        <div class="sub-list" id="subList"></div>
+      </aside>
 
       <div class="quick-sliders" aria-label="Réglages rapides du pinceau">
         <div class="quick-slider">
