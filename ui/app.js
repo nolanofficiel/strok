@@ -679,8 +679,9 @@
 
     if (panStart && e.pointerId === panId) {
       e.preventDefault();
-      viewState.panX = panStart.panX + (e.clientX - panStart.x);
-      viewState.panY = panStart.panY + (e.clientY - panStart.y);
+      const z = appZoom();
+      viewState.panX = panStart.panX + (e.clientX - panStart.x) / z;
+      viewState.panY = panStart.panY + (e.clientY - panStart.y) / z;
       clampPan();
       applyView();
       return;
@@ -757,8 +758,16 @@
     }
     const rect = wrap.getBoundingClientRect();
     ring.style.display = 'block';
-    ring.style.left = (e.clientX - rect.left) / viewState.zoom + 'px';
-    ring.style.top = (e.clientY - rect.top) / viewState.zoom + 'px';
+    const z = appZoom();
+    ring.style.left = (e.clientX - rect.left) / (viewState.zoom * z) + 'px';
+    ring.style.top = (e.clientY - rect.top) / (viewState.zoom * z) + 'px';
+  }
+
+  // Facteur de zoom CSS de l'interface (html { zoom: 0.9 }).
+  // Les coordonnées client sont en pixels écran, le DOM en pixels locaux.
+  function appZoom() {
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom);
+    return z > 0 ? z : 1;
   }
 
   // Curseur « main » pour le déplacement (barre Espace) : main SVG nette.
@@ -766,7 +775,8 @@
   function showPanCursor() {
     const pc = $('#panCursor');
     if (!pc || !lastPointer) return;
-    pc.style.transform = 'translate(' + Math.round(lastPointer.x - 9) + 'px,' + Math.round(lastPointer.y - 3) + 'px)';
+    const z = appZoom();
+    pc.style.transform = 'translate(' + Math.round(lastPointer.x / z - 9) + 'px,' + Math.round(lastPointer.y / z - 3) + 'px)';
     pc.classList.add('show');
   }
 
@@ -1767,16 +1777,19 @@
 
   function zoomAt(clientX, clientY, factor) {
     const v = viewState;
+    const z = appZoom();
     const r = stage.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
+    const cx = (r.left + r.width / 2) / z;
+    const cy = (r.top + r.height / 2) / z;
+    const px = clientX / z;
+    const py = clientY / z;
     const next = Math.min(8, Math.max(0.25, v.zoom * factor));
     if (Math.abs(next - v.zoom) < 0.0001) return;
-    const ux = (clientX - cx - v.panX) / v.zoom;
-    const uy = (clientY - cy - v.panY) / v.zoom;
+    const ux = (px - cx - v.panX) / v.zoom;
+    const uy = (py - cy - v.panY) / v.zoom;
     v.zoom = next;
-    v.panX = clientX - cx - next * ux;
-    v.panY = clientY - cy - next * uy;
+    v.panX = px - cx - next * ux;
+    v.panY = py - cy - next * uy;
     clampPan();
     applyView();
     updateRingSize();
