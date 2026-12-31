@@ -35,6 +35,10 @@ fn app_version() -> String {
 
 /// Interroge la dernière version publiée sur GitHub.
 /// Renvoie `None` si l'application est déjà à jour.
+///
+/// N'utilise pas l'API GitHub (limitée à 60 appels par heure et par adresse IP) :
+/// la page `releases/latest` redirige vers le tag de la dernière version
+/// (`.../releases/tag/vX.Y.Z`), sans limite.
 #[tauri::command]
 fn check_update() -> Result<Option<UpdateInfo>, String> {
     let agent = ureq::AgentBuilder::new()
@@ -42,26 +46,21 @@ fn check_update() -> Result<Option<UpdateInfo>, String> {
         .timeout(Duration::from_secs(20))
         .build();
 
-    let body = agent
-        .get(&format!(
-            "https://api.github.com/repos/{REPO}/releases/latest"
-        ))
+    let resp = agent
+        .get(&format!("https://github.com/{REPO}/releases/latest"))
         .set("User-Agent", "Strok")
-        .set("Accept", "application/vnd.github+json")
         .call()
-        .map_err(|e| format!("GitHub injoignable ({e})"))?
-        .into_string()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("GitHub injoignable ({e})"))?;
 
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-
-    let Some(tag) = json.get("tag_name").and_then(|t| t.as_str()) else {
-        let msg = json
-            .get("message")
-            .and_then(|m| m.as_str())
-            .unwrap_or("aucune version publiée");
-        return Err(format!("Réponse GitHub : {msg}"));
-    };
+    // URL finale après redirection : https://github.com/<repo>/releases/tag/vX.Y.Z
+    let final_url = resp.get_url().to_string();
+    let tag = final_url
+        .split("/releases/tag/")
+        .nth(1)
+        .and_then(|t| t.split(['?', '#']).next())
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .ok_or("aucune version publiée sur GitHub")?;
 
     let latest = semver::Version::parse(tag.trim_start_matches('v'))
         .map_err(|e| format!("Version illisible : {e}"))?;
@@ -72,40 +71,16 @@ fn check_update() -> Result<Option<UpdateInfo>, String> {
         return Ok(None);
     }
 
-    let asset = json
-        .get("assets")
-        .and_then(|a| a.as_array())
-        .and_then(|assets| {
-            assets.iter().find(|a| {
-                a.get("name")
-                    .and_then(|n| n.as_str())
-                    .map(|n| {
-                        let n = n.to_lowercase();
-                        n.ends_with(".exe") && n.contains("setup")
-                    })
-                    .unwrap_or(false)
-            })
-        })
-        .ok_or("L'installateur est absent de la dernière version publiée")?;
-
-    let url = asset
-        .get("browser_download_url")
-        .and_then(|u| u.as_str())
-        .unwrap_or("")
-        .to_string();
-    if url.is_empty() {
-        return Err("Lien de téléchargement introuvable".into());
-    }
+    // Nom de l'installateur produit par la publication : Strok_<version>_x64-setup.exe
+    let url = format!(
+        "https://github.com/{REPO}/releases/download/{tag}/Strok_{latest}_x64-setup.exe"
+    );
 
     Ok(Some(UpdateInfo {
         version: latest.to_string(),
-        notes: json
-            .get("body")
-            .and_then(|b| b.as_str())
-            .unwrap_or("")
-            .to_string(),
+        notes: String::new(),
         url,
-        size: asset.get("size").and_then(|s| s.as_u64()).unwrap_or(0),
+        size: 0,
         current: current.to_string(),
     }))
 }
