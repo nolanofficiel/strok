@@ -1,6 +1,6 @@
 [package]
 name = "strok"
-version = "1.3.5"
+version = "1.4.0"
 description = "Strok : application de dessin pour tablette XP-Pen (Windows et web)"
 authors = ["nolanofficiel"]
 edition = "2021"

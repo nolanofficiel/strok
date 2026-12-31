@@ -1,0 +1,20 @@
+{
+  "format": "strok-brushes",
+  "version": 1,
+  "id": "calligraphie",
+  "name": "Calligraphie",
+  "author": "Strok",
+  "description": "Plumes, pinceaux calligraphiques et encres pour lettres et arabesques.",
+  "groups": {
+    "calligraphy": { "label": "Calligraphie", "icon": "i-pen" }
+  },
+  "brushes": {
+    "plume_fine": { "group": "calligraphy", "label": "Plume fine", "kind": "nib", "spacing": 0.04, "flow": 0.9, "angle": -60, "sizePressure": [0.2, 1] },
+    "plume_large": { "group": "calligraphy", "label": "Plume large", "kind": "nib", "spacing": 0.04, "flow": 0.95, "angle": -30, "sizePressure": [0.1, 1] },
+    "plume_biseautee": { "group": "calligraphy", "label": "Plume biseautée", "kind": "nib", "spacing": 0.03, "flow": 0.85, "angle": -20, "sizePressure": [0.3, 1] },
+    "pinceau_call": { "group": "calligraphy", "label": "Pinceau calligraphique", "kind": "round", "spacing": 0.07, "flow": 1, "soft": 0.02, "taper": 0.8, "sizePressure": [0.05, 1] },
+    "stylo_encre": { "group": "calligraphy", "label": "Stylo à encre", "kind": "round", "spacing": 0.08, "flow": 1, "soft": 0.05, "taper": 0.4, "sizePressure": [0.15, 1] },
+    "marqueur_call": { "group": "calligraphy", "label": "Marqueur calligraphique", "kind": "nib", "spacing": 0.04, "flow": 0.7, "angle": -45, "sizePressure": [0.9, 1] },
+    "brosse_seche": { "group": "calligraphy", "label": "Brosse calligraphique sèche", "kind": "bristle", "spacing": 0.18, "flow": 0.35, "angle": 20, "jitter": 0.1, "sizePressure": [0.4, 1] }
+  }
+}

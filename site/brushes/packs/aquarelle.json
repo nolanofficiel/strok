@@ -1,0 +1,17 @@
+{
+  "format": "strok-brushes",
+  "version": 1,
+  "id": "aquarelle",
+  "name": "Aquarelle & lavis",
+  "author": "Strok",
+  "description": "Lavis mouillés, aquarelles fondues, voiles légers et gouttelettes.",
+  "brushes": {
+    "lavis_mouille": { "group": "water", "label": "Lavis mouillé", "kind": "water", "spacing": 0.1, "flow": 0.08, "sizePressure": [0.7, 1] },
+    "aquarelle_sale": { "group": "water", "label": "Aquarelle sale", "kind": "water", "spacing": 0.26, "flow": 0.06, "jitter": 0.35, "sizePressure": [0.5, 1] },
+    "aquarelle_fondue": { "group": "water", "label": "Aquarelle fondue", "kind": "water", "spacing": 0.08, "flow": 0.05, "sizePressure": [0.8, 1] },
+    "pinceau_eau": { "group": "water", "label": "Pinceau à eau large", "kind": "water", "spacing": 0.14, "flow": 0.07, "sizePressure": [0.9, 1] },
+    "gouttelettes": { "group": "water", "label": "Gouttelettes", "kind": "spray", "spacing": 0.22, "flow": 0.09, "spread": 1.4, "sizePressure": [0.8, 1] },
+    "bord_irregulier": { "group": "water", "label": "Aquarelle irrégulière", "kind": "water", "spacing": 0.16, "flow": 0.085, "jitter": 0.6, "sizePressure": [0.6, 1] },
+    "voile": { "group": "water", "label": "Voile léger", "kind": "water", "spacing": 0.2, "flow": 0.035, "sizePressure": [0.9, 1] }
+  }
+}

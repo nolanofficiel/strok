@@ -11,6 +11,11 @@
   const HISTORY_LIMIT = 20;
   const MAX_LAYERS = 8;
   const STORAGE_KEY = 'xpen-studio-v1';
+  const PACKS_KEY = 'strok-brush-packs-v1';
+  const BRUSH_PAGE_URL = 'https://nolanofficiel.github.io/strok/brushes/';
+  const BRUSH_CATALOG_URL = BRUSH_PAGE_URL + 'index.json';
+  const BRUSH_KINDS = ['round', 'grain', 'nib', 'spray', 'water', 'bristle'];
+  const GROUP_ICONS = ['i-pen', 'i-pencil', 'i-brush', 'i-marker', 'i-water', 'i-texture', 'i-spray', 'i-eraser', 'i-picker'];
 
   const DEFAULT_PALETTES = [
     {
@@ -43,27 +48,38 @@
 
   // Familles d'outils (barre de gauche)
   const GROUPS = {
-    pen:      { label: 'Stylo',      key: 'p' },
-    pencil:   { label: 'Crayon',     key: 'c' },
-    marker:   { label: 'Marqueur',   key: 'm' },
-    water:    { label: 'Aquarelle',  key: 'w' },
-    airbrush: { label: 'Aérographe', key: 'a' },
-    eraser:   { label: 'Gomme',      key: 'e' },
-    picker:   { label: 'Pipette',    key: 'i' },
+    pen:      { label: 'Stylo',      key: 'p', icon: 'i-pen' },
+    pencil:   { label: 'Crayon',     key: 'c', icon: 'i-pencil' },
+    brush:    { label: 'Pinceaux',   key: 'b', icon: 'i-brush' },
+    marker:   { label: 'Marqueur',   key: 'm', icon: 'i-marker' },
+    water:    { label: 'Aquarelle',  key: 'w', icon: 'i-water' },
+    texture:  { label: 'Texture',    key: 't', icon: 'i-texture' },
+    airbrush: { label: 'Aérographe', key: 'a', icon: 'i-spray' },
+    eraser:   { label: 'Gomme',      key: 'e', icon: 'i-eraser' },
+    picker:   { label: 'Pipette',    key: 'i', icon: 'i-picker' },
   };
 
   // Pinceaux : chaque famille a plusieurs variantes
   const TOOLS = {
     pen:           { group: 'pen',      label: 'Stylo fin',         kind: 'round', spacing: 0.16, flow: 1,    soft: 0,    sizePressure: [0.16, 1] },
     pen_gel:       { group: 'pen',      label: 'Stylo gel',         kind: 'round', spacing: 0.08, flow: 1,    soft: 0,    sizePressure: [0.35, 1] },
-    pen_brush:     { group: 'pen',      label: 'Stylo pinceau',     kind: 'round', spacing: 0.1,  flow: 1,    soft: 0.14, sizePressure: [0.08, 1] },
+    pen_brush:     { group: 'pen',      label: 'Stylo pinceau',     kind: 'round', spacing: 0.1,  flow: 1,    soft: 0.14, taper: 0.5, sizePressure: [0.08, 1] },
     pen_tech:      { group: 'pen',      label: 'Stylo technique',   kind: 'round', spacing: 0.1,  flow: 1,    soft: 0,    sizePressure: [0.92, 1] },
     pen_ink:       { group: 'pen',      label: 'Plume',             kind: 'nib',   spacing: 0.05, flow: 0.9,              sizePressure: [0.25, 1] },
 
     pencil_hb:     { group: 'pencil',   label: 'Crayon HB',         kind: 'grain', spacing: 0.16, flow: 0.18,             sizePressure: [0.5, 1] },
     pencil:        { group: 'pencil',   label: 'Crayon 2B',         kind: 'grain', spacing: 0.22, flow: 0.28,             sizePressure: [0.5, 1] },
     pencil_6b:     { group: 'pencil',   label: 'Crayon 6B',         kind: 'grain', spacing: 0.26, flow: 0.44,             sizePressure: [0.45, 1] },
-    pencil_pastel: { group: 'pencil',   label: 'Crayon pastel',     kind: 'grain', spacing: 0.3,  flow: 0.55,             sizePressure: [0.4, 1] },
+    pencil_pastel: { group: 'pencil',   label: 'Crayon pastel',     kind: 'grain', spacing: 0.3,  flow: 0.55, dotBase: 0.1, sizePressure: [0.4, 1] },
+    pencil_color:  { group: 'pencil',   label: 'Crayon de couleur', kind: 'grain', spacing: 0.18, flow: 0.34,             sizePressure: [0.35, 1] },
+    pencil_lead:   { group: 'pencil',   label: 'Portemine',         kind: 'grain', spacing: 0.1,  flow: 0.36, dotBase: 0.05, sizePressure: [0.8, 1] },
+
+    brush_round:   { group: 'brush',    label: 'Pinceau rond',      kind: 'round',   spacing: 0.1,  flow: 1,    soft: 0.04, taper: 0.6, sizePressure: [0.1, 1] },
+    brush_thin:    { group: 'brush',    label: 'Pinceau fin',       kind: 'round',   spacing: 0.08, flow: 1,    soft: 0,    taper: 0.9, sizePressure: [0.06, 1] },
+    brush_flat:    { group: 'brush',    label: 'Brosse plate',      kind: 'bristle', spacing: 0.12, flow: 0.6,  angle: 0, sizePressure: [0.55, 1] },
+    brush_dry:     { group: 'brush',    label: 'Brosse sèche',      kind: 'bristle', spacing: 0.2,  flow: 0.32, angle: 0, jitter: 0.1, sizePressure: [0.5, 1] },
+    brush_hair:    { group: 'brush',    label: 'Brosse à poils fins', kind: 'bristle', spacing: 0.07, flow: 0.55, angle: 0, sizePressure: [0.4, 1] },
+    brush_ink:     { group: 'brush',    label: "Pinceau à l'encre", kind: 'round',   spacing: 0.09, flow: 1,    soft: 0.02, taper: 1.1, sizePressure: [0.05, 1] },
 
     marker:        { group: 'marker',   label: 'Marqueur',          kind: 'nib',   spacing: 0.05, flow: 0.6,              sizePressure: [0.85, 1] },
     marker_large:  { group: 'marker',   label: 'Marqueur large',    kind: 'nib',   spacing: 0.05, flow: 0.75,             sizePressure: [0.95, 1] },
@@ -72,6 +88,14 @@
     water:         { group: 'water',    label: 'Aquarelle douce',   kind: 'water', spacing: 0.18, flow: 0.1,              sizePressure: [0.6, 1] },
     water_wet:     { group: 'water',    label: 'Aquarelle humide',  kind: 'water', spacing: 0.12, flow: 0.07,             sizePressure: [0.7, 1] },
     water_wash:    { group: 'water',    label: 'Lavis large',       kind: 'water', spacing: 0.22, flow: 0.055,            sizePressure: [0.9, 1] },
+    water_flat:    { group: 'water',    label: 'Pinceau à eau',     kind: 'water', spacing: 0.16, flow: 0.09,             sizePressure: [0.8, 1] },
+    water_splash:  { group: 'water',    label: 'Éclaboussures',     kind: 'spray', spacing: 0.16, flow: 0.06, spread: 1.3, sizePressure: [0.9, 1] },
+
+    charcoal_soft: { group: 'texture',  label: 'Fusain doux',       kind: 'grain', spacing: 0.24, flow: 0.2,  dotBase: 0.11, jitter: 0.12, sizePressure: [0.4, 1] },
+    charcoal_hard: { group: 'texture',  label: 'Fusain dur',        kind: 'grain', spacing: 0.18, flow: 0.34, dotBase: 0.07, jitter: 0.08, sizePressure: [0.5, 1] },
+    pastel_dry:    { group: 'texture',  label: 'Pastel sec',        kind: 'grain', spacing: 0.28, flow: 0.4,  dotBase: 0.14, jitter: 0.1,  sizePressure: [0.35, 1] },
+    chalk:         { group: 'texture',  label: 'Craie',             kind: 'grain', spacing: 0.26, flow: 0.5,  dotBase: 0.12, jitter: 0.08, sizePressure: [0.5, 1] },
+    sponge:        { group: 'texture',  label: 'Éponge',            kind: 'grain', spacing: 0.34, flow: 0.28, dotBase: 0.2,  jitter: 0.25, sizePressure: [0.7, 1] },
 
     airbrush:      { group: 'airbrush', label: 'Aérographe doux',   kind: 'spray', spacing: 0.1,  flow: 0.03,  spread: 1.15, sizePressure: [0.9, 1] },
     airbrush_fine: { group: 'airbrush', label: 'Aérographe fin',    kind: 'spray', spacing: 0.08, flow: 0.05,  spread: 0.8,  sizePressure: [0.9, 1] },
@@ -328,11 +352,22 @@
      Moteur de pinceaux
      ============================================================ */
   function stamp(x, y, p, cfg, target) {
-    const size = stroke._size || state.size;
+    const s = stroke;
+    const size = s._size || state.size;
     const pr = cfg.sizePressure;
     const f = pr ? pr[0] + (pr[1] - pr[0]) * p : 1;
-    const radius = Math.max(0.3, size * 0.5 * f);
-    const s = stroke;
+    let radius = Math.max(0.3, size * 0.5 * f);
+    // Début de trait plus fin (effet de pose du pinceau).
+    if (cfg.taper) {
+      const t = Math.min(1, 0.2 + (s.len || 0) / (cfg.taper * 90 * Math.max(0.35, size / 24)));
+      radius *= t;
+    }
+    // Dispersion : petites variations autour du tracé.
+    if (cfg.jitter) {
+      const j = cfg.jitter * radius * 2;
+      x += (Math.random() - 0.5) * j;
+      y += (Math.random() - 0.5) * j;
+    }
     const rgb = s.rgb;
 
     const c = target || sctx;
@@ -357,7 +392,7 @@
 
       case 'grain': {
         const dots = Math.max(3, Math.round(radius * 1.6));
-        const baseR = Math.max(0.45, radius * 0.075);
+        const baseR = Math.max(0.45, radius * (cfg.dotBase || 0.075));
         c.fillStyle = s.color;
         for (let i = 0; i < dots; i++) {
           const a = Math.random() * Math.PI * 2;
@@ -372,11 +407,31 @@
         break;
       }
 
+      case 'bristle': {
+        const hairs = Math.max(4, Math.min(30, Math.round(radius * 0.9)));
+        const ang = ((cfg.angle !== undefined ? cfg.angle : 0) * Math.PI) / 180;
+        const nx = Math.cos(ang + Math.PI / 2);
+        const ny = Math.sin(ang + Math.PI / 2);
+        const hairR = Math.max(0.4, radius * 0.1);
+        c.fillStyle = s.color;
+        for (let i = 0; i < hairs; i++) {
+          const t = hairs > 1 ? (i / (hairs - 1)) * 2 - 1 : 0;
+          const ox = nx * t * radius * 0.95;
+          const oy = ny * t * radius * 0.95;
+          c.globalAlpha = cfg.flow * (0.5 + Math.random() * 0.5);
+          c.beginPath();
+          c.arc(x + ox, y + oy, hairR * (0.7 + Math.random() * 0.6), 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+        break;
+      }
+
       case 'nib': {
         const tilt = Math.max(-1, Math.min(1, (s.tilt || 0) / 60));
         c.save();
         c.translate(x, y);
-        c.rotate(-Math.PI / 4 + tilt * 0.45);
+        c.rotate((cfg.angle !== undefined ? cfg.angle * Math.PI / 180 : -Math.PI / 4) + tilt * 0.45);
         c.globalAlpha = cfg.flow;
         c.fillStyle = s.color;
         c.beginPath();
@@ -486,6 +541,7 @@
       sp: pt.p,
       raw: pt,
       acc: 0,
+      len: 0,
     };
 
     stamp(pt.x, pt.y, pt.p, cfg);
@@ -527,9 +583,11 @@
       let pos = spacing - s.acc;
       if (pos > dist) {
         s.acc += dist;
+        s.len += dist;
       } else {
         while (pos <= dist) {
           const f = pos / dist;
+          s.len += pos;
           stamp(s.px + dx * f, s.py + dy * f, s.pp + (np - s.pp) * f, cfg);
           pos += spacing;
         }
@@ -1251,9 +1309,11 @@
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
+    if (cfg.kind === 'picker') return;
     const prevStroke = stroke;
     const prevSize = state.size;
-    stroke = { rgb: [226, 232, 240], color: '#e2e8f0', tilt: 0, _size: cfg.kind === 'water' || cfg.kind === 'spray' ? 12 : 9 };
+    const big = cfg.kind === 'water' || cfg.kind === 'spray' || cfg.kind === 'bristle';
+    stroke = { rgb: [226, 232, 240], color: '#e2e8f0', tilt: 0, len: 0, _size: big ? 13 : 9 };
     state.size = stroke._size;
     try {
       const n = 46;
@@ -1265,12 +1325,35 @@
         const p = 0.12 + 0.88 * Math.sin(Math.PI * t);
         const x = x0 + (x1 - x0) * t;
         const y = yc + Math.sin(t * Math.PI * 1.4) * (h * 0.12);
+        stroke.len = t * ((x1 - x0) * 2.2);
         stamp(x, y, p, cfg, ctx);
       }
     } finally {
       ctx.globalAlpha = 1;
       stroke = prevStroke;
       state.size = prevSize;
+    }
+  }
+
+  function renderRail() {
+    const rail = $('#rail');
+    if (!rail) return;
+    rail.innerHTML = '';
+    const addSep = () => {
+      const sep = document.createElement('div');
+      sep.className = 'tool-sep';
+      rail.appendChild(sep);
+    };
+    for (const [id, g] of Object.entries(GROUPS)) {
+      if (id === 'picker' && rail.children.length) addSep();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tool' + (TOOLS[state.tool].group === id ? ' active' : '');
+      btn.dataset.tool = id;
+      btn.title = g.label + (g.key ? ` (${g.key.toUpperCase()})` : '');
+      btn.innerHTML = `<svg class="icon"><use href="#${g.icon || 'i-pen'}"/></svg>` + (g.key ? `<kbd>${g.key.toUpperCase()}</kbd>` : '');
+      btn.addEventListener('click', () => selectGroup(id));
+      rail.appendChild(btn);
     }
   }
 
@@ -2945,6 +3028,272 @@
     } catch (_) { /* ignore */ }
   }
 
+  /* ============================================================
+     Boutique de pinceaux (packs à télécharger)
+     ============================================================ */
+  let installedPacks = [];
+  let shopCatalog = null;
+  let shopBusy = false;
+
+  function sanitizeBrush(raw, pack) {
+    if (!raw || typeof raw !== 'object') return null;
+    const group = String(raw.group || '');
+    if (!GROUPS[group]) return null;
+    const kind = String(raw.kind || '');
+    if (!BRUSH_KINDS.includes(kind)) return null;
+    const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+    const cfg = {
+      group,
+      label: String(raw.label || 'Pinceau').slice(0, 40),
+      kind,
+      pack: pack.id,
+    };
+    cfg.spacing = num(raw.spacing, 0.02, 1, 0.15);
+    cfg.flow = num(raw.flow, 0.01, 1, 0.5);
+    if (raw.soft !== undefined) cfg.soft = num(raw.soft, 0, 1, 0);
+    if (raw.taper !== undefined) cfg.taper = num(raw.taper, 0, 2, 0);
+    if (raw.jitter !== undefined) cfg.jitter = num(raw.jitter, 0, 1.5, 0);
+    if (raw.angle !== undefined) cfg.angle = num(raw.angle, -180, 180, 0);
+    if (raw.spread !== undefined) cfg.spread = num(raw.spread, 0.2, 2.5, 1.15);
+    if (raw.dotBase !== undefined) cfg.dotBase = num(raw.dotBase, 0.02, 0.5, 0.075);
+    if (Array.isArray(raw.sizePressure) && raw.sizePressure.length === 2) {
+      cfg.sizePressure = [num(raw.sizePressure[0], 0.01, 1, 0.2), num(raw.sizePressure[1], 0.01, 1, 1)];
+    } else {
+      cfg.sizePressure = [0.2, 1];
+    }
+    if (raw.erase) cfg.erase = true;
+    return cfg;
+  }
+
+  function applyPack(pack) {
+    const groups = pack.groups && typeof pack.groups === 'object' ? pack.groups : {};
+    for (const [gid, g] of Object.entries(groups)) {
+      if (!/^[a-z][a-z0-9_]{1,20}$/.test(gid) || GROUPS[gid]) continue;
+      const icon = g && GROUP_ICONS.includes(g.icon) ? g.icon : 'i-brush';
+      GROUPS[gid] = { label: String((g && g.label) || gid).slice(0, 24), key: '', icon, custom: true };
+    }
+    let n = 0;
+    for (const [bid, raw] of Object.entries(pack.brushes || {})) {
+      const cfg = sanitizeBrush(raw, pack);
+      if (!cfg) continue;
+      TOOLS['p_' + pack.id + '_' + bid] = cfg;
+      n++;
+    }
+    return n;
+  }
+
+  function normalizePack(raw) {
+    if (!raw || typeof raw !== 'object' || !raw.brushes || typeof raw.brushes !== 'object') {
+      throw new Error('format');
+    }
+    const id = String(raw.id || ('pack' + Date.now())).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || ('pack' + Date.now());
+    return {
+      format: 'strok-brushes',
+      version: 1,
+      id,
+      name: String(raw.name || 'Pack de pinceaux').slice(0, 60),
+      author: String(raw.author || '').slice(0, 40),
+      description: String(raw.description || '').slice(0, 220),
+      groups: raw.groups && typeof raw.groups === 'object' ? raw.groups : {},
+      brushes: raw.brushes,
+    };
+  }
+
+  function savePacks() {
+    try {
+      localStorage.setItem(PACKS_KEY, JSON.stringify(installedPacks));
+    } catch (_) { /* ignore */ }
+  }
+
+  function loadPacks() {
+    installedPacks = [];
+    try {
+      const raw = localStorage.getItem(PACKS_KEY);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return;
+      for (const p of arr) {
+        try {
+          const pack = normalizePack(p);
+          applyPack(pack);
+          installedPacks.push(pack);
+        } catch (_) { /* pack invalide ignoré */ }
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  function afterPacksChange() {
+    if (!TOOLS[state.tool]) state.tool = 'pen';
+    const group = TOOLS[state.tool].group;
+    state.toolByGroup[group] = state.tool;
+    renderRail();
+    renderSubPanel(group);
+    view.style.cursor = TOOLS[state.tool].kind === 'picker' ? 'crosshair' : 'none';
+    saveSettings();
+    if (!$('#shopModal').hidden) renderShopList();
+  }
+
+  function uninstallPack(id) {
+    const idx = installedPacks.findIndex((p) => p.id === id);
+    if (idx < 0) return;
+    const pack = installedPacks[idx];
+    installedPacks.splice(idx, 1);
+    for (const bid of Object.keys(pack.brushes || {})) {
+      const key = 'p_' + pack.id + '_' + bid;
+      if (TOOLS[key] && TOOLS[key].pack === pack.id) delete TOOLS[key];
+    }
+    for (const gid of Object.keys(GROUPS)) {
+      if (GROUPS[gid].custom && !groupTools(gid).length) delete GROUPS[gid];
+    }
+    savePacks();
+    afterPacksChange();
+  }
+
+  function addPack(raw, fallbackId) {
+    const pack = normalizePack(raw);
+    if (fallbackId) pack.id = String(fallbackId).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || pack.id;
+    if (installedPacks.some((p) => p.id === pack.id)) uninstallPack(pack.id);
+    const count = applyPack(pack);
+    if (!count) throw new Error('vide');
+    installedPacks.push(pack);
+    savePacks();
+    afterPacksChange();
+    return { pack, count };
+  }
+
+  async function installShopPack(entry, btn) {
+    if (shopBusy) return;
+    shopBusy = true;
+    btn.disabled = true;
+    btn.textContent = 'Installation…';
+    try {
+      const res = await fetch(entry.url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const raw = await res.json();
+      const { pack, count } = addPack(raw, entry.id);
+      if (entry.name && pack.name) { /* garde le nom du pack */ }
+      toast(`Pack installé : ${pack.name} (${count} pinceaux)`);
+    } catch (err) {
+      toast('Installation impossible. Vérifiez la connexion.');
+      btn.disabled = false;
+      btn.textContent = 'Installer';
+    } finally {
+      shopBusy = false;
+    }
+  }
+
+  function openExternalUrl(url) {
+    try {
+      if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+        window.__TAURI__.core.invoke('open_url', { url }).catch(() => window.open(url, '_blank', 'noopener'));
+        return;
+      }
+    } catch (_) { /* ignore */ }
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function openShop() {
+    const modal = $('#shopModal');
+    if (!modal) return;
+    modal.hidden = false;
+    renderShop();
+  }
+
+  function closeShop() {
+    const modal = $('#shopModal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function renderShop() {
+    const list = $('#shopList');
+    if (!list) return;
+    list.innerHTML = '';
+    const msg = document.createElement('p');
+    msg.className = 'shop-msg';
+    msg.textContent = 'Chargement de la liste des pinceaux…';
+    list.appendChild(msg);
+    try {
+      if (!shopCatalog) {
+        const res = await fetch(BRUSH_CATALOG_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.packs)) throw new Error('format');
+        shopCatalog = data.packs;
+      }
+    } catch (_) {
+      list.innerHTML = '';
+      const err = document.createElement('p');
+      err.className = 'shop-msg';
+      err.textContent = 'Impossible de charger la liste depuis Internet. Vérifiez la connexion, puis réessayez.';
+      list.appendChild(err);
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn';
+      retry.textContent = 'Réessayer';
+      retry.addEventListener('click', () => { shopCatalog = null; renderShop(); });
+      list.appendChild(retry);
+      return;
+    }
+    renderShopList();
+  }
+
+  function renderShopList() {
+    const list = $('#shopList');
+    if (!list || !shopCatalog) return;
+    list.innerHTML = '';
+    for (const entry of shopCatalog) {
+      if (!entry || typeof entry !== 'object' || !entry.id || !entry.url) continue;
+      const item = document.createElement('div');
+      item.className = 'shop-item';
+      const main = document.createElement('div');
+      main.className = 'shop-item-main';
+      const title = document.createElement('strong');
+      title.textContent = String(entry.name || entry.id);
+      main.appendChild(title);
+      if (entry.description) {
+        const desc = document.createElement('span');
+        desc.textContent = String(entry.description);
+        main.appendChild(desc);
+      }
+      const meta = document.createElement('small');
+      meta.textContent = (Number(entry.count) || 0) + ' pinceaux' + (entry.author ? ' · ' + entry.author : '');
+      main.appendChild(meta);
+      item.appendChild(main);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const installed = installedPacks.some((p) => p.id === entry.id);
+      btn.className = 'btn' + (installed ? '' : ' primary');
+      btn.textContent = installed ? 'Désinstaller' : 'Installer';
+      if (installed) {
+        btn.addEventListener('click', () => {
+          uninstallPack(entry.id);
+          toast('Pack retiré : ' + String(entry.name || entry.id));
+        });
+      } else {
+        const url = new URL(String(entry.url), BRUSH_CATALOG_URL).href;
+        btn.addEventListener('click', () => installShopPack({ id: entry.id, name: entry.name, url }, btn));
+      }
+      item.appendChild(btn);
+      list.appendChild(item);
+    }
+  }
+
+  function importPackFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const raw = JSON.parse(String(reader.result || ''));
+        const { pack, count } = addPack(raw);
+        toast(`Pack importé : ${pack.name} (${count} pinceaux)`);
+      } catch (_) {
+        toast('Fichier de pinceaux invalide.');
+      }
+    };
+    reader.onerror = () => toast('Lecture du fichier impossible.');
+    reader.readAsText(file);
+  }
+
   function syncControls() {
     const size = $('#sizeRange');
     size.value = state.size;
@@ -3116,7 +3465,7 @@
     }
 
     for (const [id, cfg] of Object.entries(GROUPS)) {
-      if (cfg.key === key) {
+      if (cfg.key && cfg.key === key) {
         selectGroup(id);
         return;
       }
@@ -3127,9 +3476,6 @@
      Liaisons
      ============================================================ */
   function bindUI() {
-    document.querySelectorAll('.tool').forEach((btn) => {
-      btn.addEventListener('click', () => selectGroup(btn.dataset.tool));
-    });
 
     $('#undoBtn').addEventListener('click', undo);
     $('#redoBtn').addEventListener('click', redo);
@@ -3137,6 +3483,37 @@
     $('#exportBtn').addEventListener('click', exportPNG);
     $('#fullBtn').addEventListener('click', toggleFullscreen);
     $('#panelToggle').addEventListener('click', () => $('#app').classList.toggle('panel-open'));
+
+    // Boutique de pinceaux
+    const shopBtn = $('#shopBtn');
+    if (shopBtn) shopBtn.addEventListener('click', openShop);
+    const shopClose = $('#shopClose');
+    if (shopClose) shopClose.addEventListener('click', closeShop);
+    const shopX = $('#shopX');
+    if (shopX) shopX.addEventListener('click', closeShop);
+    const shopModal = $('#shopModal');
+    if (shopModal) {
+      shopModal.addEventListener('pointerdown', (e) => {
+        if (e.target === shopModal) closeShop();
+      });
+    }
+    const shopPage = $('#shopPage');
+    if (shopPage) {
+      shopPage.addEventListener('click', () => {
+        openExternalUrl(BRUSH_PAGE_URL);
+      });
+    }
+    const packInput = $('#packFileInput');
+    const shopImport = $('#shopImport');
+    if (shopImport && packInput) {
+      shopImport.addEventListener('click', () => {
+        packInput.value = '';
+        packInput.click();
+      });
+      packInput.addEventListener('change', () => {
+        if (packInput.files && packInput.files[0]) importPackFile(packInput.files[0]);
+      });
+    }
 
     const second = $('#secondaryColor');
     if (second) second.addEventListener('click', swapColors);
@@ -3411,7 +3788,9 @@
   }
 
   function init() {
+    loadPacks();
     loadSettings();
+    renderRail();
 
     syncHsvFromColor();
     setupWheel();

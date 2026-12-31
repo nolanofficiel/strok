@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "calligraphie",
+      "name": "Calligraphie",
+      "description": "Plumes, pinceaux calligraphiques et encres pour lettres et arabesques.",
+      "author": "Strok",
+      "count": 7,
+      "url": "packs/calligraphie.json"
+    },
+    {
+      "id": "aquarelle",
+      "name": "Aquarelle & lavis",
+      "description": "Lavis mouillés, aquarelles fondues, voiles légers et gouttelettes.",
+      "author": "Strok",
+      "count": 7,
+      "url": "packs/aquarelle.json"
+    },
+    {
+      "id": "crayons-realistes",
+      "name": "Crayons réalistes",
+      "description": "Crayons 9H à 8B, sanguine, sépia, fusains tendre et gras.",
+      "author": "Strok",
+      "count": 7,
+      "url": "packs/crayons-realistes.json"
+    },
+    {
+      "id": "encres-marqueurs",
+      "name": "Encres & marqueurs",
+      "description": "Feutres fins et biseautés, marqueurs acryliques, roller et pinceaux encrés.",
+      "author": "Strok",
+      "count": 8,
+      "url": "packs/encres-marqueurs.json"
+    },
+    {
+      "id": "textures-effets",
+      "name": "Textures & effets",
+      "description": "Éponges, craies grasses, fusain en poudre, brosses à poils raides et aérographe grain.",
+      "author": "Strok",
+      "count": 8,
+      "url": "packs/textures-effets.json"
+    }
+  ]
+}

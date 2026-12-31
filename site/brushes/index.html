@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c1c1c">
+  <title>Strok — Pinceaux à télécharger</title>
+  <meta name="description" content="Packs de pinceaux à télécharger pour Strok : calligraphie, aquarelle, crayons réalistes, encres, marqueurs et textures.">
+  <link rel="icon" type="image/png" href="../icon.png">
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+    .pack-card { background: #1c1c1c; border: 1px solid #2f2f2f; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .pack-card h3 { margin: 0; font-size: 18px; }
+    .pack-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .pack-meta { color: #7f7f7f; font-size: 12.5px; }
+    .pack-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; }
+    .howto { margin: 0 auto; max-width: 1104px; padding: 0 24px 60px; }
+    .howto ol { color: var(--muted); line-height: 1.7; }
+    .howto b { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="nav-brand" href="../index.html">
+    <img class="nav-icon" src="../icon.png" alt="" width="32" height="32">
+    <span>Strok</span>
+  </a>
+  <nav class="nav-links" aria-label="Navigation">
+    <a href="../index.html#fonctions">Fonctions</a>
+    <a href="index.html">Pinceaux</a>
+    <a href="../app/">Essayer</a>
+    <a class="nav-gh" href="https://github.com/nolanofficiel/strok" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="section" style="padding-top:56px">
+    <h2>Pinceaux à télécharger</h2>
+    <p class="section-sub">Des packs de pinceaux prêts à installer dans Strok. Chaque pack s'ajoute au panneau des pinceaux.</p>
+
+    <div class="packs">
+      <article class="pack-card">
+        <h3>Calligraphie</h3>
+        <p>Plumes, pinceaux calligraphiques et encres pour lettres et arabesques.</p>
+        <span class="pack-meta">7 pinceaux · nouvelle famille Calligraphie</span>
+        <div class="pack-actions">
+          <a class="btn primary" href="packs/calligraphie.json" download>Télécharger</a>
+        </div>
+      </article>
+      <article class="pack-card">
+        <h3>Aquarelle &amp; lavis</h3>
+        <p>Lavis mouillés, aquarelles fondues, voiles légers et gouttelettes.</p>
+        <span class="pack-meta">7 pinceaux · famille Aquarelle</span>
+        <div class="pack-actions">
+          <a class="btn primary" href="packs/aquarelle.json" download>Télécharger</a>
+        </div>
+      </article>
+      <article class="pack-card">
+        <h3>Crayons réalistes</h3>
+        <p>Crayons 9H à 8B, sanguine, sépia, fusains tendre et gras.</p>
+        <span class="pack-meta">7 pinceaux · familles Crayon et Texture</span>
+        <div class="pack-actions">
+          <a class="btn primary" href="packs/crayons-realistes.json" download>Télécharger</a>
+        </div>
+      </article>
+      <article class="pack-card">
+        <h3>Encres &amp; marqueurs</h3>
+        <p>Feutres fins et biseautés, marqueurs acryliques, roller et pinceaux encrés.</p>
+        <span class="pack-meta">8 pinceaux · familles Stylo, Marqueur et Pinceaux</span>
+        <div class="pack-actions">
+          <a class="btn primary" href="packs/encres-marqueurs.json" download>Télécharger</a>
+        </div>
+      </article>
+      <article class="pack-card">
+        <h3>Textures &amp; effets</h3>
+        <p>Éponges, craies grasses, fusain en poudre, brosses à poils raides et aérographe grain.</p>
+        <span class="pack-meta">8 pinceaux · familles Texture, Pinceaux, Aérographe et Aquarelle</span>
+        <div class="pack-actions">
+          <a class="btn primary" href="packs/textures-effets.json" download>Télécharger</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="howto">
+    <h2 style="font-size:24px">Comment installer un pack</h2>
+    <ol>
+      <li>Ouvrez Strok et cliquez sur le bouton <b>Boutique</b> (icône de téléchargement) en haut du panneau des pinceaux : le pack s'installe en un clic.</li>
+      <li>Ou téléchargez le fichier <b>.json</b> ci-dessus, puis cliquez sur <b>Importer un fichier</b> dans la fenêtre Boutique.</li>
+      <li>Les nouveaux pinceaux apparaissent tout de suite dans leur famille. Ils restent installés après la fermeture de Strok.</li>
+    </ol>
+    <p class="note">Vous pouvez aussi utiliser ces pinceaux dans la <a href="../app/">version web de Strok</a>.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Strok — projet open source de <a href="https://github.com/nolanofficiel" target="_blank" rel="noopener">nolanofficiel</a></span>
+  <span class="foot-links">
+    <a href="https://github.com/nolanofficiel/strok" target="_blank" rel="noopener">Code</a>
+    <a href="https://github.com/nolanofficiel/strok/releases" target="_blank" rel="noopener">Versions</a>
+    <a href="https://github.com/nolanofficiel/strok/issues" target="_blank" rel="noopener">Signaler un bug</a>
+  </span>
+</footer>
+
+</body>
+</html>

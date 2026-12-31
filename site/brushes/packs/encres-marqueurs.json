@@ -1,0 +1,18 @@
+{
+  "format": "strok-brushes",
+  "version": 1,
+  "id": "encres-marqueurs",
+  "name": "Encres & marqueurs",
+  "author": "Strok",
+  "description": "Feutres fins et biseautés, marqueurs acryliques, roller et pinceaux encrés.",
+  "brushes": {
+    "feutre_fin": { "group": "pen", "label": "Feutre fin", "kind": "round", "spacing": 0.08, "flow": 1, "soft": 0, "sizePressure": [0.85, 1] },
+    "roller": { "group": "pen", "label": "Stylo roller", "kind": "round", "spacing": 0.07, "flow": 1, "soft": 0, "sizePressure": [0.4, 1] },
+    "feutre_biseau": { "group": "marker", "label": "Feutre biseauté", "kind": "nib", "spacing": 0.04, "flow": 0.8, "angle": -45, "sizePressure": [1, 1] },
+    "marqueur_acrylique": { "group": "marker", "label": "Marqueur acrylique", "kind": "nib", "spacing": 0.04, "flow": 0.85, "sizePressure": [0.95, 1] },
+    "marqueur_doux": { "group": "marker", "label": "Marqueur doux", "kind": "round", "spacing": 0.1, "flow": 1, "soft": 0.35, "sizePressure": [0.9, 1] },
+    "feutre_pinceau": { "group": "marker", "label": "Feutre pinceau", "kind": "round", "spacing": 0.09, "flow": 1, "soft": 0.06, "taper": 0.7, "sizePressure": [0.1, 1] },
+    "encre_seche": { "group": "brush", "label": "Pinceau encré sec", "kind": "bristle", "spacing": 0.16, "flow": 0.45, "angle": 0, "jitter": 0.12, "sizePressure": [0.35, 1] },
+    "pinceau_plume": { "group": "brush", "label": "Pinceau plume", "kind": "round", "spacing": 0.08, "flow": 1, "soft": 0.03, "taper": 1.4, "sizePressure": [0.04, 1] }
+  }
+}

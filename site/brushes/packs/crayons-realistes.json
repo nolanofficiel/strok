@@ -1,0 +1,17 @@
+{
+  "format": "strok-brushes",
+  "version": 1,
+  "id": "crayons-realistes",
+  "name": "Crayons réalistes",
+  "author": "Strok",
+  "description": "Crayons 9H à 8B, sanguine, sépia, fusains tendre et gras.",
+  "brushes": {
+    "crayon_9h": { "group": "pencil", "label": "Crayon 9H", "kind": "grain", "spacing": 0.14, "flow": 0.12, "sizePressure": [0.6, 1] },
+    "crayon_4b": { "group": "pencil", "label": "Crayon 4B", "kind": "grain", "spacing": 0.2, "flow": 0.34, "dotBase": 0.09, "sizePressure": [0.45, 1] },
+    "crayon_8b": { "group": "pencil", "label": "Crayon 8B", "kind": "grain", "spacing": 0.24, "flow": 0.5, "dotBase": 0.11, "sizePressure": [0.4, 1] },
+    "sanguine": { "group": "pencil", "label": "Sanguine", "kind": "grain", "spacing": 0.22, "flow": 0.38, "dotBase": 0.09, "jitter": 0.06, "sizePressure": [0.4, 1] },
+    "sepia": { "group": "pencil", "label": "Sépia", "kind": "grain", "spacing": 0.2, "flow": 0.32, "dotBase": 0.08, "jitter": 0.06, "sizePressure": [0.4, 1] },
+    "fusain_tendre": { "group": "texture", "label": "Fusain tendre", "kind": "grain", "spacing": 0.28, "flow": 0.26, "dotBase": 0.14, "jitter": 0.14, "sizePressure": [0.35, 1] },
+    "fusain_gras": { "group": "texture", "label": "Fusain gras", "kind": "grain", "spacing": 0.2, "flow": 0.42, "dotBase": 0.1, "jitter": 0.1, "sizePressure": [0.45, 1] }
+  }
+}

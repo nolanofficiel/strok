@@ -1,0 +1,18 @@
+{
+  "format": "strok-brushes",
+  "version": 1,
+  "id": "textures-effets",
+  "name": "Textures & effets",
+  "author": "Strok",
+  "description": "Éponges, craies grasses, fusain en poudre, brosses à poils raides et aérographe grain.",
+  "brushes": {
+    "eponge_fine": { "group": "texture", "label": "Éponge fine", "kind": "grain", "spacing": 0.28, "flow": 0.3, "dotBase": 0.15, "jitter": 0.2, "sizePressure": [0.6, 1] },
+    "craie_grasse": { "group": "texture", "label": "Craie grasse", "kind": "grain", "spacing": 0.3, "flow": 0.6, "dotBase": 0.16, "jitter": 0.12, "sizePressure": [0.5, 1] },
+    "fusain_poudre": { "group": "texture", "label": "Fusain en poudre", "kind": "grain", "spacing": 0.34, "flow": 0.18, "dotBase": 0.22, "jitter": 0.35, "sizePressure": [0.6, 1] },
+    "brosse_raide": { "group": "brush", "label": "Brosse à poils raides", "kind": "bristle", "spacing": 0.14, "flow": 0.5, "angle": 90, "jitter": 0.06, "sizePressure": [0.4, 1] },
+    "pinceau_sec": { "group": "brush", "label": "Pinceau sec", "kind": "bristle", "spacing": 0.22, "flow": 0.25, "angle": 45, "jitter": 0.18, "sizePressure": [0.3, 1] },
+    "brosse_eventail": { "group": "brush", "label": "Brosse éventail", "kind": "bristle", "spacing": 0.1, "flow": 0.5, "angle": 0, "jitter": 0.05, "sizePressure": [0.7, 1] },
+    "aero_grain": { "group": "airbrush", "label": "Aérographe grain", "kind": "spray", "spacing": 0.14, "flow": 0.04, "spread": 1.2, "jitter": 0.3, "sizePressure": [0.9, 1] },
+    "eclaboussures_fines": { "group": "water", "label": "Éclaboussures fines", "kind": "spray", "spacing": 0.2, "flow": 0.05, "spread": 0.9, "sizePressure": [0.9, 1] }
+  }
+}
